@@ -33,26 +33,55 @@ public:
               get_component_name(),
               rclcpp::NodeOptions{}.automatically_declare_parameters_from_overrides(true)}
         , logger_(get_logger())
-        , engineer_command_(create_partner_component<EngineerCommand>("engineer_command", *this))
-        , armboard_(
-              *this, *engineer_command_,
-              static_cast<int>(get_parameter("arm_board_usb_pid").as_int()))
-        , leftboard_(
-              *this, *engineer_command_,
-              static_cast<int>(get_parameter("left_board_usb_pid").as_int()))
-        , rightboard_(
-              *this, *engineer_command_,
-              static_cast<int>(get_parameter("right_board_usb_pid").as_int())) {}
+        , engineer_command_(create_partner_component<EngineerCommand>("engineer_command", *this)) {
+        const int arm_pid  = static_cast<int>(get_parameter("arm_board_usb_pid").as_int());
+        const int left_pid = static_cast<int>(get_parameter("left_board_usb_pid").as_int());
+        const int right_pid = static_cast<int>(get_parameter("right_board_usb_pid").as_int());
+
+        bool dummy_arm_torque = false;
+        get_parameter("dummy_arm_torque", dummy_arm_torque);
+        if (dummy_arm_torque) {
+            dummy_arm_torque_ = create_partner_component<DummyArmTorque>("dummy_arm_torque");
+        }
+        bool dummy_right_board_torque = false;
+        get_parameter("dummy_right_board_torque", dummy_right_board_torque);
+        if (dummy_right_board_torque) {
+            dummy_right_board_torque_ =
+                create_partner_component<DummyRightBoardTorque>("dummy_right_board_torque");
+        }
+
+        if (arm_pid > 0) {
+            armboard_ = std::make_unique<ArmBoard>(*this, *engineer_command_, arm_pid);
+        }
+        if (left_pid > 0) {
+            leftboard_ = std::make_unique<LeftBoard>(*this, *engineer_command_, left_pid);
+        }
+        if (right_pid > 0) {
+            rightboard_ = std::make_unique<RightBoard>(*this, *engineer_command_, right_pid);
+        }
+    }
     ~Engineer() override = default;
     void update() override {
-        armboard_.update();
-        leftboard_.update();
-        rightboard_.update();
+        if (armboard_) {
+            armboard_->update();
+        }
+        if (leftboard_) {
+            leftboard_->update();
+        }
+        if (rightboard_) {
+            rightboard_->update();
+        }
     }
     void command() {
-        armboard_.command();
-        leftboard_.command();
-        rightboard_.command();
+        if (armboard_) {
+            armboard_->command();
+        }
+        if (leftboard_) {
+            leftboard_->command();
+        }
+        if (rightboard_) {
+            rightboard_->command();
+        }
     }
 
 private:
@@ -66,6 +95,75 @@ private:
         Engineer& engineer_;
     };
     std::shared_ptr<EngineerCommand> engineer_command_;
+    class DummyArmTorque final : public rmcs_executor::Component {
+    public:
+        DummyArmTorque() {
+            for (int i = 0; i < 6; ++i) {
+                const std::string prefix = "/arm/joint_" + std::to_string(i + 1) + "/motor";
+                register_output(prefix + "/control_torque", joint_control_torque_[i], 0.0);
+            }
+            register_output("/arm/gripper/motor/control_torque", gripper_control_torque_, 0.0);
+            register_output("/arm/image_pitch/motor/control_torque", image_pitch_control_torque_, 0.0);
+        }
+
+        void update() override {
+            for (auto& t : joint_control_torque_) {
+                *t = 0.0;
+            }
+            *gripper_control_torque_ = 0.0;
+            *image_pitch_control_torque_ = 0.0;
+        }
+
+    private:
+        OutputInterface<double> joint_control_torque_[6];
+        OutputInterface<double> gripper_control_torque_;
+        OutputInterface<double> image_pitch_control_torque_;
+    };
+    std::shared_ptr<DummyArmTorque> dummy_arm_torque_;
+    class DummyRightBoardTorque final : public rmcs_executor::Component {
+    public:
+        DummyRightBoardTorque() {
+            register_output("/steering/steering/rb/control_torque", steering_rb_, 0.0);
+            register_output("/steering/steering/rf/control_torque", steering_rf_, 0.0);
+            register_output("/steering/wheel/rb/control_torque", wheel_rb_, 0.0);
+            register_output("/steering/wheel/rf/control_torque", wheel_rf_, 0.0);
+            register_output("/leg/omni/r/control_torque", omni_r_, 0.0);
+            register_output("/leg/joint/rb/control_torque", leg_rb_, 0.0);
+            register_output("/leg/joint/rf/control_torque", leg_rf_, 0.0);
+            register_output("/chassis/big_yaw/control_torque", big_yaw_, 0.0);
+            register_output("/arm/enable_flag", arm_enable_, false);
+            register_output("/leg/joint/rb/target_theta", leg_rb_target_theta_, 0.0);
+            register_output("/leg/joint/rf/target_theta", leg_rf_target_theta_, 0.0);
+        }
+
+        void update() override {
+            *steering_rb_ = 0.0;
+            *steering_rf_ = 0.0;
+            *wheel_rb_ = 0.0;
+            *wheel_rf_ = 0.0;
+            *omni_r_ = 0.0;
+            *leg_rb_ = 0.0;
+            *leg_rf_ = 0.0;
+            *big_yaw_ = 0.0;
+            *arm_enable_ = false;
+            *leg_rb_target_theta_ = 0.0;
+            *leg_rf_target_theta_ = 0.0;
+        }
+
+    private:
+        OutputInterface<double> steering_rb_;
+        OutputInterface<double> steering_rf_;
+        OutputInterface<double> wheel_rb_;
+        OutputInterface<double> wheel_rf_;
+        OutputInterface<double> omni_r_;
+        OutputInterface<double> leg_rb_;
+        OutputInterface<double> leg_rf_;
+        OutputInterface<double> big_yaw_;
+        OutputInterface<bool> arm_enable_;
+        OutputInterface<double> leg_rb_target_theta_;
+        OutputInterface<double> leg_rf_target_theta_;
+    };
+    std::shared_ptr<DummyRightBoardTorque> dummy_right_board_torque_;
     static double normalize_angle(double angle) {
         angle = std::fmod(angle + M_PI, 2 * M_PI);
         return angle < 0 ? angle + M_PI : angle - M_PI;
@@ -271,7 +369,8 @@ private:
         OutputInterface<double> yaw_imu_angle;
         librmcs::device::Bmi088 bmi088_;
 
-    } armboard_;
+    };
+    std::unique_ptr<ArmBoard> armboard_;
     class LeftBoard final
         : private librmcs::client::CBoard
         , rclcpp::Node {
@@ -445,7 +544,8 @@ private:
         InputInterface<double> leg_lb_target_theta_;
         OutputInterface<double> leg_joint_lb_control_theta_error;
         OutputInterface<double> leg_joint_lf_control_theta_error;
-    } leftboard_;
+    };
+    std::unique_ptr<LeftBoard> leftboard_;
 
     class RightBoard final
         : private librmcs::client::CBoard
@@ -469,6 +569,8 @@ private:
                   {engineer, engineer_command, "/leg/joint/rf"})
             , Leg_ecd({engineer, "/leg/encoder/rb"}, {engineer, "/leg/encoder/rf"})
             , big_yaw(engineer, engineer_command, "/chassis/big_yaw") {
+            force_dm_enable_ = engineer.get_parameter("force_dm_enable").as_bool();
+            dm_can_id_ = static_cast<uint32_t>(engineer.get_parameter("dm_can_id").as_int());
             Steering_motors[0].configure(
                 device::DjiMotorConfig{device::DjiMotorType::GM6020}
                     .reverse()
@@ -562,7 +664,9 @@ private:
                 transmit_buffer_.add_can1_transmission(0x1FE, std::bit_cast<uint64_t>(command_));
 
                 uint64_t yaw_command;
-                if (*is_arm_enable && big_yaw.get_state() != 0 && big_yaw.get_state() != 1) {
+                if (force_dm_enable_) {
+                    yaw_command = big_yaw.dm_enable_command();
+                } else if (*is_arm_enable && big_yaw.get_state() != 0 && big_yaw.get_state() != 1) {
                     yaw_command = big_yaw.dm_clear_error_command();
                 } else if (!*is_arm_enable) {
                     yaw_command = big_yaw.dm_close_command();
@@ -572,7 +676,7 @@ private:
                 } else {
                     yaw_command = big_yaw.generate_torque_command();
                 }
-                transmit_buffer_.add_can2_transmission(0x3, yaw_command);
+                transmit_buffer_.add_can1_transmission(dm_can_id_, yaw_command);
             } else {
                 command_[0] = Wheel_motors[0].generate_command();
                 *leg_joint_rb_control_theta_error =
@@ -616,6 +720,9 @@ private:
             if (can_id == 0x320) {
                 Leg_ecd[1].store_status(can_data);
             }
+            if (can_id == dm_can_id_) {
+                big_yaw.store_status(can_data);
+            }
         }
         void can2_receive_callback(
             uint32_t can_id, uint64_t can_data, bool is_extended_can_id,
@@ -632,9 +739,6 @@ private:
             if (can_id == 0x205) {
                 Steering_motors[0].store_status(can_data);
             }
-            if (can_id == 0x33) {
-                big_yaw.store_status(can_data);
-            }
             if (can_id == 0x322) {
                 Leg_ecd[0].store_status(can_data);
             }
@@ -649,6 +753,8 @@ private:
         device::DjiMotor Leg_Motors[2];
         device::Encoder Leg_ecd[2];
         device::DMMotor big_yaw;
+        uint32_t dm_can_id_{0};
+        bool force_dm_enable_{false};
 
         InputInterface<double> leg_rf_target_theta_;
         InputInterface<double> leg_rb_target_theta_;
@@ -657,7 +763,8 @@ private:
         OutputInterface<double> leg_joint_rb_control_theta_error;
         OutputInterface<double> leg_joint_rf_control_theta_error;
 
-    } rightboard_;
+    };
+    std::unique_ptr<RightBoard> rightboard_;
 };
 
 } // namespace rmcs_core::hardware

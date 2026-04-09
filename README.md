@@ -9,6 +9,14 @@ sudo apt update && sudo apt install -y \
   ros-jazzy-moveit-resources \
   ros-jazzy-rviz2
 ```
+cd /workspaces/RMCS     ubuntu@1
+unset AMENT_PREFIX_PATH CMAKE_PREFIX_PATH COLCON_PREFIX_PATH ROS_PACKAGE_PATH
+source /opt/ros/jazzy/setup.zsh
+source /workspaces/RMCS/rmcs_ws/install/setup.zsh
+bash .script/set-robot test
+bash .script/launch-rmcs
+
+
 ## Dependency
 使用脚本，一键配置开发需要的软件包和插件
 ```bash

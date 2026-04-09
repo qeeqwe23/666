@@ -2,46 +2,18 @@ rmcs_executor:
   ros__parameters:
     update_rate: 1000.0
     components:
+      # Single-board bringup: hardware + minimal broadcaster for motor telemetry.
       - rmcs_core::hardware::Engineer -> engineer_hardware
-      - rmcs_core::controller::arm::ArmConfig -> arm_config
-      - rmcs_core::controller::arm::ArmController -> arm_controller
-      - rmcs_core::controller::arm::ArmSolver -> arm_solver
-
-      - rmcs_core::referee::ImageTransmissionLink -> image_transmission
-
-      - rmcs_core::controller::pid::ErrorPidController -> gripper_error_angle_pid_controller
-      - rmcs_core::controller::pid::PidController -> gripper_velocity_pid_controller
-      - rmcs_core::controller::pid::PidController -> image_pitch_angle_pid_controller
-      - rmcs_core::controller::pid::PidController -> image_pitch_velocity_pid_controller
-
-      - rmcs_core::controller::leg::LegController -> leg_controller
-
-      - rmcs_core::controller::chassis::ChassisController -> chassis_controller
-      - rmcs_core::controller::chassis::SteeringWheelController -> steering_wheel_controller
-            
-      - rmcs_core::controller::pid::PidController -> leg_omni_l_velocity_controller
-      - rmcs_core::controller::pid::PidController -> leg_omni_r_velocity_controller
-
-      - rmcs_core::controller::pid::ErrorPidController -> big_yaw_angle_error_pid_controller
-      - rmcs_core::controller::pid::PidController -> big_yaw_velocity_pid_controller
-
-      - rmcs_core::controller::pid::ErrorPidController -> leg_lf_angle_error_pid_controller
-      - rmcs_core::controller::pid::PidController -> leg_lf_velocity_pid_controller
-      - rmcs_core::controller::pid::ErrorPidController -> leg_rf_angle_error_pid_controller
-      - rmcs_core::controller::pid::PidController -> leg_rf_velocity_pid_controller
-
-      - rmcs_core::controller::pid::ErrorPidController -> leg_lb_angle_error_pid_controller
-      - rmcs_core::controller::pid::PidController -> leg_lb_velocity_pid_controller
-      - rmcs_core::controller::pid::ErrorPidController -> leg_rb_angle_error_pid_controller
-      - rmcs_core::controller::pid::PidController -> leg_rb_velocity_pid_controller
-
-    
       - rmcs_core::broadcaster::ValueBroadcaster -> value_broadcaster
 engineer_hardware:
   ros__parameters:
-    arm_board_usb_pid: 0x1783
-    left_board_usb_pid: 0x652f
-    right_board_usb_pid: 0x75f3
+    arm_board_usb_pid: 0
+    left_board_usb_pid: 0
+    right_board_usb_pid: 29431
+    dummy_arm_torque: true
+    dummy_right_board_torque: true
+    force_dm_enable: true
+    dm_can_id: 11
     gripper_zero_point: 6264
     image_pitch_zero_point: 47534
     joint6_zero_point: 0
@@ -60,203 +32,11 @@ engineer_hardware:
     leg_rf_ecd_zero_point: 123271
     big_yaw_zero_point: 30133
 
-image_transmission:
-  ros__parameters:
-    path: /dev/ttyUSB0    
-
-arm_controller:
-  ros__parameters:
-    auto_walk_joint_target: [0.0, 1.23, -1.36, 0.0, 0.63, 0.0]
-    image_pitch_qmin: -0.7
-    image_pitch_qmax: 2.2
-
-arm_solver:
-  ros__parameters:
-    controller_list: [pid, gravity,friction]
-
-leg_controller:
-  ros__parameters:
-    forward_x_position_in_FourWheel: 242.0
-    forward_x_position_in_SixWheel: 250.0
-    backward_x_position_in_SixWheel: 221.0
-    up_one_stairs:
-      params:
-        initial: [1.700270, 1.680, 0.0, 2000.0]
-        press: [0.799803, 0.778351, -600.0, 400.0]
-        lift: [0.902222, 1.413787, -600.0, 800.0]
-        lift_and_initial: [1.400270, 1.410, -100.0, 1800.0]
-        initial_again: [1.500270, 1.480, -300.0, 600.0]
-        press_again: [0.799803, 0.778351, -600.0, 400.0]
-        lift_again: [0.902222, 1.413787, -600.0, 800.0]
-    up_two_stairs:
-      params:
-        initial: [1.700270, 1.680, 0.0, 2000.0]
-        press: [0.799803, 0.778351, -600.0, 400.0]
-        lift: [0.902222, 1.413787, -600.0, 800.0]
-        lift_and_initial: [1.400270, 1.410, -100.0, 1800.0]
-        initial_again: [1.500270, 1.480, -300.0, 600.0]
-        press_again: [0.799803, 0.778351, -600.0, 400.0]
-        lift_again: [0.902222, 1.413787, -600.0, 800.0]
-
-
-gripper_error_angle_pid_controller:
-  ros__parameters:
-    measurement: /arm/gripper/target_theta_error
-    control: /arm/gripper/control_vel
-    kp: 100.0
-    ki: 0.0
-    kd: 0.0
-
-gripper_velocity_pid_controller:
-  ros__parameters:
-    measurement: /arm/gripper/motor/velocity
-    setpoint: /arm/gripper/control_vel
-    control: /arm/gripper/motor/control_torque
-    kp: 0.1
-    ki: 0.0
-    kd: 0.0
-
-image_pitch_angle_pid_controller:
-  ros__parameters:
-    measurement: /arm/image_pitch/motor/angle
-    setpoint: /arm/image_pitch/target_theta
-    control: /arm/image_pitch/control_vel
-    kp: 200.0
-    ki: 0.0
-    kd: 0.0
-
-image_pitch_velocity_pid_controller:
-  ros__parameters:
-    measurement: /arm/image_pitch/motor/velocity
-    setpoint: /arm/image_pitch/control_vel
-    control: /arm/image_pitch/motor/control_torque
-    kp: 0.1
-    ki: 0.0
-    kd: 0.0
-
-leg_omni_l_velocity_controller:
-  ros__parameters:
-    measurement: /leg/omni/l/velocity
-    setpoint: /leg/omni/l/target_vel
-    control: /leg/omni/l/control_torque
-    kp: 0.7
-    ki: 0.0
-    kd: 0.0
-
-leg_omni_r_velocity_controller:
-  ros__parameters:
-    measurement: /leg/omni/r/velocity
-    setpoint: /leg/omni/r/target_vel
-    control: /leg/omni/r/control_torque
-    kp: 0.7
-    ki: 0.0
-    kd: 0.0
-
-big_yaw_angle_error_pid_controller:
-  ros__parameters:
-    measurement: /chassis/big_yaw/target_angle_error
-    control: /chassis/big_yaw/control_vel
-    kp: 31.3
-    ki: 0.0
-    kd: 2.6
-big_yaw_velocity_pid_controller:
-  ros__parameters:
-    measurement: /chassis/big_yaw/velocity
-    setpoint: /chassis/big_yaw/control_vel
-    control: /chassis/big_yaw/control_torque
-    kp: 3.99
-    ki: 0.0
-    kd: 0.039
-
-
-leg_lf_angle_error_pid_controller:
-  ros__parameters:
-    measurement: /leg/joint/lf/control_theta_error
-    control: /leg/joint/lf/control_vel
-    kp: 150.0
-    ki: 0.0
-    kd: 5.0
-leg_lf_velocity_pid_controller:
-  ros__parameters:
-    measurement: /leg/joint/lf/velocity
-    setpoint: /leg/joint/lf/control_vel
-    control: /leg/joint/lf/control_torque
-    kp: 2.0
-    ki: 0.0
-    kd: 0.2
-
-leg_rf_angle_error_pid_controller:
-  ros__parameters:
-    measurement: /leg/joint/rf/control_theta_error
-    control: /leg/joint/rf/control_vel
-    kp: 150.0
-    ki: 0.0
-    kd: 5.0
-
-
-leg_rf_velocity_pid_controller:
-  ros__parameters:
-    measurement: /leg/joint/rf/velocity
-    setpoint: /leg/joint/rf/control_vel
-    control: /leg/joint/rf/control_torque
-    kp: 2.0
-    ki: 0.0
-    kd: 0.2
-
-leg_lb_angle_error_pid_controller:
-  ros__parameters:
-    measurement: /leg/joint/lb/control_theta_error
-    control: /leg/joint/lb/control_vel
-    kp: 6000.0
-    ki: 0.0
-    kd: 0.0
-leg_lb_velocity_pid_controller:
-  ros__parameters:
-    measurement: /leg/joint/lb/velocity
-    setpoint: /leg/joint/lb/control_vel
-    control: /leg/joint/lb/control_torque
-    kp: 0.03
-    ki: 0.0
-    kd: 0.0
-
-leg_rb_angle_error_pid_controller:
-  ros__parameters:
-    measurement: /leg/joint/rb/control_theta_error
-    control: /leg/joint/rb/control_vel
-    kp: 6000.0
-    ki: 0.0
-    kd: 0.0
-
-leg_rb_velocity_pid_controller:
-  ros__parameters:
-    measurement: /leg/joint/rb/velocity
-    setpoint: /leg/joint/rb/control_vel
-    control: /leg/joint/rb/control_torque
-    kp: 0.03
-    ki: 0.0
-    kd: 0.0
-
-steering_wheel_controller:
-  ros__parameters:
-    mess: 35.0
-    moment_of_inertia: 2.0
-    vehicle_radius: 0.3238
-    wheel_radius: 0.055
-    friction_coefficient: 0.7
-    k1: 2.958580e+00
-    k2: 3.082190e-03
-    no_load_power: 15.37
-
-
+# Minimal telemetry forwarding for arm motors.
 value_broadcaster:
   ros__parameters:
     forward_list:
-      - "/leg/joint/lf/target_theta"
-      - "/leg/joint/lb/target_theta"
-      - "/leg/joint/rf/target_theta"
-      - "/leg/joint/rb/target_theta"
-      - "/leg/encoder/lf/angle"
-      - "/leg/encoder/lb/angle"
-      - "/leg/encoder/rb/angle"
-      - "/leg/encoder/rf/angle"
+      - "/chassis/big_yaw/angle"
+      - "/chassis/big_yaw/velocity"
+      - "/chassis/big_yaw/torque"
     

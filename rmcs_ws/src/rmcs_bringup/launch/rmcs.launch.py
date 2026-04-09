@@ -1,5 +1,6 @@
 from typing import List, Optional
 import os
+from pathlib import Path
 
 from launch import (
     LaunchContext,
@@ -34,17 +35,32 @@ class MyLaunchDescriptionEntity(LaunchDescriptionEntity):
             )
         )
 
+        # Prefer source config so edits in rmcs_ws/src take effect without reinstalling.
+        def find_workspace_root() -> Path:
+            path = Path(__file__).resolve()
+            for parent in [path] + list(path.parents):
+                if parent.name == "rmcs_ws":
+                    return parent
+            return Path.cwd()
+
+        workspace_root = find_workspace_root()
+        source_config = os.path.join(
+            str(workspace_root), "src", "rmcs_bringup", "config", robot_name + ".yaml"
+        )
+        install_config = os.path.join(
+            FindPackageShare("rmcs_bringup").perform(context),
+            "config",
+            robot_name + ".yaml",
+        )
+        config_path = source_config if os.path.exists(source_config) else install_config
+
+        entities.append(LogInfo(msg=f"Using config: {config_path}"))
+
         entities.append(
             Node(
                 package="rmcs_executor",
                 executable="rmcs_executor",
-                parameters=[
-                    os.path.join(
-                        FindPackageShare("rmcs_bringup").perform(context),
-                        "config",
-                        robot_name + ".yaml",
-                    ),
-                ],
+                parameters=[config_path],
                 respawn=True,
                 respawn_delay=1.0,
                 output="screen",
