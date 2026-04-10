@@ -111,6 +111,9 @@ public:
     }
 
     void update() override {
+        bool allow_without_remote = false;
+        node_->get_parameter("allow_without_remote", allow_without_remote);
+
         *arm_mode_ = get_arm_mode();
 
         auto knob         = *rotary_knob_switch;
@@ -120,6 +123,48 @@ public:
         auto mouse        = *mouse_;
         using namespace rmcs_msgs;
         static bool initial_check_done{false};
+
+        if (allow_without_remote) {
+            if (!initial_check_done) {
+                reset();
+                initial_check_done = true;
+            }
+            for (std::size_t i = 0; i < 6; ++i) {
+                if (std::isfinite(*theta[i])) {
+                    *target_theta[i] = *theta[i];
+                }
+            }
+            if (std::isfinite(*theta[6])) {
+                *target_theta[6] = *theta[6];
+            }
+            const bool required_feedback_ready = feedback_theta_ready();
+            if (!startup_target_synced_) {
+                if (required_feedback_ready) {
+                    latch_targets_to_feedback();
+                    startup_target_synced_ = true;
+                } else {
+                    // Keep targets finite while waiting for the first valid feedback frame.
+                    for (std::size_t i = 0; i < std::size(theta); ++i) {
+                        if (!std::isfinite(*target_theta[i]) && std::isfinite(*theta[i])) {
+                            *target_theta[i] = *theta[i];
+                        }
+                    }
+                }
+            }
+            *is_arm_enable = startup_target_synced_ && required_feedback_ready;
+            static bool logged_allow_without_remote{false};
+            if (!logged_allow_without_remote && std::isfinite(*theta[0]) && std::isfinite(*target_theta[0])) {
+                RCLCPP_INFO(
+                    node_->get_logger(),
+                    "ArmController allow_without_remote: joint_1 theta=%.4f target=%.4f arm_enable=%d",
+                    *theta[0], *target_theta[0], *is_arm_enable ? 1 : 0);
+                logged_allow_without_remote = true;
+            }
+            gripper_control();
+            image_pitch_control();
+            last_mouse_ = mouse;
+            return;
+        }
 
         if (!initial_check_done) {
             *is_arm_enable = false;
@@ -456,7 +501,9 @@ private:
 
         *is_arm_enable = false;
         for (std::size_t i = 0; i < std::size(theta); ++i) {
-            *target_theta[i] = *theta[i];
+            if (std::isfinite(*theta[i])) {
+                *target_theta[i] = *theta[i];
+            }
         }
         *gripper_target_theta_error = NAN;
         *image_pitch_target_theta_  = NAN;
@@ -465,6 +512,33 @@ private:
         custom_joint_filter_.reset();
         set_gripper_mode(rmcs_msgs::GripperMode::None);
         set_arm_mode(rmcs_msgs::ArmMode::None);
+        startup_target_synced_ = false;
+    }
+
+    bool feedback_theta_ready() const {
+        std::vector<int64_t> required_joint_indices;
+        node_->get_parameter("required_feedback_joint_indices", required_joint_indices);
+
+        if (required_joint_indices.empty()) {
+            required_joint_indices = {1, 2, 3, 4, 5, 6};
+        }
+
+        for (const auto joint_index_raw : required_joint_indices) {
+            if (joint_index_raw < 1 || joint_index_raw > 6) {
+                continue;
+            }
+            const std::size_t idx = static_cast<std::size_t>(joint_index_raw - 1);
+            if (!std::isfinite(*theta[idx])) {
+                return false;
+            }
+        }
+        return !required_joint_indices.empty();
+    }
+
+    void latch_targets_to_feedback() {
+        for (std::size_t i = 0; i < std::size(theta); ++i) {
+            *target_theta[i] = *theta[i];
+        }
     }
 
     InputInterface<Eigen::Vector2d> joystick_right_;
@@ -494,6 +568,7 @@ private:
     InputInterface<std::array<uint8_t, 30>> custom_data_;
     OutputInterface<double> custom_big_yaw_output_;
     filter::LowPassFilter<6> custom_joint_filter_;
+    bool startup_target_synced_{false};
 
     rclcpp::Node::SharedPtr node_;
     rclcpp::executors::SingleThreadedExecutor exec_;

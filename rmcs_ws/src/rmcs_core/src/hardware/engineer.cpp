@@ -23,7 +23,6 @@
 #include <rmcs_description/tf_description.hpp>
 #include <rmcs_executor/component.hpp>
 #include <rmcs_msgs/serial_interface.hpp>
-#include <std_msgs/msg/float32_multi_array.hpp>
 #include <std_msgs/msg/int32.hpp>
 #include <vector>
 namespace rmcs_core::hardware {
@@ -42,13 +41,23 @@ public:
         const int left_pid = static_cast<int>(get_parameter("left_board_usb_pid").as_int());
         const int right_pid = static_cast<int>(get_parameter("right_board_usb_pid").as_int());
 
-        for (std::size_t i = 0; i < dummy_joint_target_theta_.size(); ++i) {
-            const std::string joint_prefix = "/arm/joint_" + std::to_string(i + 1);
-            register_output(joint_prefix + "/target_theta", dummy_joint_target_theta_[i], 0.0);
+        bool use_arm_controller = false;
+        get_parameter("use_arm_controller", use_arm_controller);
+        publish_dummy_arm_targets_ = !use_arm_controller;
+        RCLCPP_INFO(
+            logger_,
+            "Engineer startup: use_arm_controller=%d publish_dummy_arm_targets=%d",
+            use_arm_controller ? 1 : 0, publish_dummy_arm_targets_ ? 1 : 0);
+
+        if (publish_dummy_arm_targets_) {
+            for (std::size_t i = 0; i < dummy_joint_target_theta_.size(); ++i) {
+                const std::string joint_prefix = "/arm/joint_" + std::to_string(i + 1);
+                register_output(joint_prefix + "/target_theta", dummy_joint_target_theta_[i], 0.0);
+            }
+            register_output("/arm/gripper/target_theta", dummy_gripper_target_theta_, 0.0);
+            register_output("/arm/image_pitch/target_theta", dummy_image_pitch_target_theta_, 0.0);
+            register_output("/arm/enable_flag", dummy_arm_enable_flag_, true);
         }
-        register_output("/arm/gripper/target_theta", dummy_gripper_target_theta_, 0.0);
-        register_output("/arm/image_pitch/target_theta", dummy_image_pitch_target_theta_, 0.0);
-        register_output("/arm/enable_flag", dummy_arm_enable_flag_, true);
 
         bool dummy_arm_torque = false;
         get_parameter("dummy_arm_torque", dummy_arm_torque);
@@ -90,7 +99,8 @@ public:
         if (rightboard_) {
             rightboard_->update();
         }
-        update_dummy_arm_targets();
+        if (publish_dummy_arm_targets_)
+            update_dummy_arm_targets();
     }
     void command() {
         if (armboard_) {
@@ -199,15 +209,16 @@ private:
         DummyImageTransmission() {
             register_output(
                 "/referee/image_transmission/custom", custom_data_,
-                std_msgs::msg::Float32MultiArray{});
+                std::array<uint8_t, 30>{});
         }
 
-        void update() override { *custom_data_ = std_msgs::msg::Float32MultiArray{}; }
+        void update() override { custom_data_->fill(0); }
 
     private:
-        OutputInterface<std_msgs::msg::Float32MultiArray> custom_data_;
+        OutputInterface<std::array<uint8_t, 30>> custom_data_;
     };
     std::shared_ptr<DummyImageTransmission> dummy_image_transmission_;
+    bool publish_dummy_arm_targets_{true};
     std::array<OutputInterface<double>, 6> dummy_joint_target_theta_{};
     OutputInterface<double> dummy_gripper_target_theta_;
     OutputInterface<double> dummy_image_pitch_target_theta_;
@@ -265,6 +276,34 @@ private:
             declare_if_needed("arm_mit_kp", rclcpp::ParameterValue{0.0});
             declare_if_needed("arm_mit_kd", rclcpp::ParameterValue{0.0});
             declare_if_needed("arm_mit_torque", rclcpp::ParameterValue{0.0});
+            declare_if_needed("arm_joint_mit_p_maxs", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed("arm_joint_mit_v_maxs", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed("arm_joint_mit_kp_maxs", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed("arm_joint_mit_kd_maxs", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed("arm_joint_mit_t_maxs", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed("arm_joint_mit_vels", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed("arm_joint_mit_kps", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed("arm_joint_mit_kds", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed("arm_joint_mit_torques", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed("arm_gripper_mit_p_max", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_gripper_mit_v_max", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_gripper_mit_kp_max", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_gripper_mit_kd_max", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_gripper_mit_t_max", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_gripper_mit_vel", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_gripper_mit_kp", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_gripper_mit_kd", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_gripper_mit_torque", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_image_pitch_mit_p_max", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_image_pitch_mit_v_max", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_image_pitch_mit_kp_max", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_image_pitch_mit_kd_max", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_image_pitch_mit_t_max", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_image_pitch_mit_vel", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_image_pitch_mit_kp", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_image_pitch_mit_kd", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_image_pitch_mit_torque", rclcpp::ParameterValue{NAN});
+            declare_if_needed("arm_feedback_settle_cycles", rclcpp::ParameterValue{200});
 
             const auto arm_dm_can_ids_param =
                 engineer.get_parameter("arm_dm_can_ids").as_integer_array();
@@ -289,6 +328,8 @@ private:
             mit_kp_     = engineer.get_parameter("arm_mit_kp").as_double();
             mit_kd_     = engineer.get_parameter("arm_mit_kd").as_double();
             mit_torque_ = engineer.get_parameter("arm_mit_torque").as_double();
+            feedback_settle_cycles_ =
+                static_cast<std::size_t>(engineer.get_parameter("arm_feedback_settle_cycles").as_int());
 
             auto dm_config = device::DMMotorConfig{device::DMMotorType::DM8009}
                                  .set_p_max(mit_p_max_)
@@ -348,23 +389,44 @@ private:
     private:
         void update_arm_command() {
             update_runtime_mit_params();
-            auto send_can1_checked = [this](uint32_t can_id, uint64_t command) {
-                const bool ok = transmit_buffer_.add_can1_transmission(can_id, command);
-                if (!ok) {
-                    RCLCPP_ERROR(
-                        get_logger(),
-                        "add_can1_transmission failed on arm_board (id=0x%02x). "
-                        "Transmit buffer may be busy/full.",
-                        can_id);
-                }
-                return ok;
-            };
+            static size_t command_cycle_counter = 0;
+            const bool should_log_cycle         = (++command_cycle_counter % 100) == 0;
+            auto queue_can1_checked =
+                [this](const char* name, uint32_t can_id, uint64_t command, const char* mode) {
+                    const bool ok = transmit_buffer_.add_can1_transmission(can_id, command);
+                    if (!ok) {
+                        RCLCPP_ERROR(
+                            get_logger(),
+                            "DM queue failed %s can1 id=0x%02x mode=%s. "
+                            "Transmit buffer may be busy/full.",
+                            name, can_id, mode);
+                    }
+                    return ok;
+                };
 
             auto safe_value = [](double value) { return std::isnan(value) ? 0.0 : value; };
+            struct MitCommand {
+                double vel;
+                double kp;
+                double kd;
+                double torque;
+            };
             auto build_dm_command =
-                [this, safe_value](device::DMMotor& motor, double pos) -> std::pair<uint64_t, const char*> {
+                [this, safe_value](
+                    device::DMMotor& motor, double pos, const MitCommand& mit,
+                    std::size_t& feedback_settle_cycles_remaining)
+                -> std::pair<uint64_t, const char*> {
                 if (force_dm_enable_) {
+                    feedback_settle_cycles_remaining = 0;
                     return {device::DMMotor::dm_enable_command(), "enable(force)"};
+                }
+                if (!motor.has_feedback()) {
+                    feedback_settle_cycles_remaining = feedback_settle_cycles_;
+                    return {device::DMMotor::dm_enable_command(), "enable(wait_feedback)"};
+                }
+                if (feedback_settle_cycles_remaining > 0) {
+                    --feedback_settle_cycles_remaining;
+                    return {device::DMMotor::dm_enable_command(), "enable(post_feedback_settle)"};
                 }
                 if (!*arm_enable_) {
                     return {device::DMMotor::dm_close_command(), "close"};
@@ -378,55 +440,115 @@ private:
                 }
                 return {
                     motor.generate_mit_command(
-                        safe_value(pos), safe_value(mit_vel_), safe_value(mit_kp_),
-                        safe_value(mit_kd_), safe_value(mit_torque_)),
+                        safe_value(pos), safe_value(mit.vel), safe_value(mit.kp),
+                        safe_value(mit.kd), safe_value(mit.torque)),
                     "mit"};
             };
 
             auto log_dm_command =
-                [this](uint32_t can_id, uint64_t command, const char* mode, double target) {
-                    static size_t log_counter = 0;
-                    if (++log_counter % 100 != 0)
+                [this, should_log_cycle](
+                    const char* name, uint32_t can_id, uint64_t command, const char* mode,
+                    double target, const MitCommand& mit, bool has_feedback, double state,
+                    double current_angle, bool arm_enable, bool queued) {
+                    if (!should_log_cycle)
                         return;
 
                     const auto bytes = std::bit_cast<std::array<uint8_t, 8>>(command);
                     RCLCPP_INFO(
                         get_logger(),
-                        "DM send can1 id=0x%02x mode=%s target=%.4f data=[%02x %02x %02x %02x %02x %02x %02x %02x]",
-                        can_id, mode, target, bytes[0], bytes[1], bytes[2], bytes[3], bytes[4],
+                        "DM cmd %s can1 id=0x%02x mode=%s target=%.4f angle=%.4f vel=%.4f "
+                        "kp=%.4f kd=%.4f tor=%.4f state=%.0f has_fb=%d arm_en=%d queued=%d "
+                        "data=[%02x %02x %02x %02x %02x %02x %02x %02x]",
+                        name, can_id, mode, target, current_angle, mit.vel, mit.kp, mit.kd,
+                        mit.torque, state, has_feedback ? 1 : 0, arm_enable ? 1 : 0,
+                        queued ? 1 : 0, bytes[0], bytes[1], bytes[2], bytes[3], bytes[4],
                         bytes[5], bytes[6], bytes[7]);
                 };
 
             for (std::size_t i = 0; i < arm_dm_can_ids_.size(); ++i) {
                 if (arm_dm_can_ids_[i] == 0)
                     continue;
-                const auto [command_, mode] = build_dm_command(joint[i], *joint_target_theta_[i]);
-                if (i == 0) {
-                    log_dm_command(arm_dm_can_ids_[i], command_, mode, *joint_target_theta_[i]);
-                }
-                send_can1_checked(arm_dm_can_ids_[i], command_);
+                const MitCommand mit{
+                    .vel    = joint_mit_vel_[i],
+                    .kp     = joint_mit_kp_[i],
+                    .kd     = joint_mit_kd_[i],
+                    .torque = joint_mit_torque_[i]};
+                const auto [command_, mode] =
+                    build_dm_command(
+                        joint[i], *joint_target_theta_[i], mit,
+                        joint_feedback_settle_cycles_remaining_[i]);
+                const std::string joint_name = "joint_" + std::to_string(i + 1);
+                const bool queued =
+                    queue_can1_checked(joint_name.c_str(), arm_dm_can_ids_[i], command_, mode);
+                log_dm_command(
+                    joint_name.c_str(), arm_dm_can_ids_[i], command_, mode, *joint_target_theta_[i],
+                    mit, joint[i].has_feedback(), joint[i].get_state(), joint[i].get_angle(),
+                    *arm_enable_, queued);
             }
             if (gripper_dm_can_id_ != 0) {
-                const auto [command_, mode] = build_dm_command(gripper, *gripper_target_theta_);
-                log_dm_command(gripper_dm_can_id_, command_, mode, *gripper_target_theta_);
-                send_can1_checked(gripper_dm_can_id_, command_);
+                const MitCommand mit{
+                    .vel    = gripper_mit_vel_,
+                    .kp     = gripper_mit_kp_,
+                    .kd     = gripper_mit_kd_,
+                    .torque = gripper_mit_torque_};
+                const auto [command_, mode] =
+                    build_dm_command(
+                        gripper, *gripper_target_theta_, mit,
+                        gripper_feedback_settle_cycles_remaining_);
+                const bool queued = queue_can1_checked("gripper", gripper_dm_can_id_, command_, mode);
+                log_dm_command(
+                    "gripper", gripper_dm_can_id_, command_, mode, *gripper_target_theta_, mit,
+                    gripper.has_feedback(), gripper.get_state(), gripper.get_angle(),
+                    *arm_enable_, queued);
             }
             if (image_pitch_dm_can_id_ != 0) {
+                const MitCommand mit{
+                    .vel    = image_pitch_mit_vel_,
+                    .kp     = image_pitch_mit_kp_,
+                    .kd     = image_pitch_mit_kd_,
+                    .torque = image_pitch_mit_torque_};
                 const auto [command_, mode] =
-                    build_dm_command(image_pitch, *image_pitch_target_theta_);
+                    build_dm_command(
+                        image_pitch, *image_pitch_target_theta_, mit,
+                        image_pitch_feedback_settle_cycles_remaining_);
+                const bool queued =
+                    queue_can1_checked("image_pitch", image_pitch_dm_can_id_, command_, mode);
                 log_dm_command(
-                    image_pitch_dm_can_id_, command_, mode, *image_pitch_target_theta_);
-                send_can1_checked(image_pitch_dm_can_id_, command_);
+                    "image_pitch", image_pitch_dm_can_id_, command_, mode,
+                    *image_pitch_target_theta_, mit, image_pitch.has_feedback(),
+                    image_pitch.get_state(),
+                    image_pitch.get_angle(), *arm_enable_, queued);
             }
             const bool trigger_ok = transmit_buffer_.trigger_transmission();
-            if (!trigger_ok) {
-                RCLCPP_ERROR(
+            if (!trigger_ok && should_log_cycle) {
+                RCLCPP_WARN(
                     get_logger(),
-                    "trigger_transmission failed on arm_board: no pending payload or no free usb transfer.");
+                    "DM trigger skipped: no pending payload or no free usb transfer.");
             }
         }
 
         void update_runtime_mit_params() {
+            auto maybe_override = [this](const std::string& name, double& value) {
+                try {
+                    auto p = engineer_.get_parameter(name).as_double();
+                    if (!std::isnan(p))
+                        value = p;
+                } catch (const std::exception&) {
+                    // Keep previous/default value when parameter is not set or type mismatched.
+                }
+            };
+            auto load_array_override =
+                [this](const std::string& name, std::array<double, 6>& out) {
+                    try {
+                        const auto arr = engineer_.get_parameter(name).as_double_array();
+                        for (std::size_t i = 0; i < out.size() && i < arr.size(); ++i) {
+                            out[i] = arr[i];
+                        }
+                    } catch (const std::exception&) {
+                        // Keep previous/default array when parameter is not set or type mismatched.
+                    }
+                };
+
             force_dm_enable_ = engineer_.get_parameter("arm_force_dm_enable").as_bool();
             mit_p_max_       = engineer_.get_parameter("arm_mit_p_max").as_double();
             mit_v_max_       = engineer_.get_parameter("arm_mit_v_max").as_double();
@@ -437,13 +559,80 @@ private:
             mit_kp_          = engineer_.get_parameter("arm_mit_kp").as_double();
             mit_kd_          = engineer_.get_parameter("arm_mit_kd").as_double();
             mit_torque_      = engineer_.get_parameter("arm_mit_torque").as_double();
+            feedback_settle_cycles_ = static_cast<std::size_t>(
+                engineer_.get_parameter("arm_feedback_settle_cycles").as_int());
 
-            for (auto& motor : joint) {
-                motor.set_mit_limits(mit_p_max_, mit_v_max_, mit_kp_max_, mit_kd_max_, mit_t_max_);
+            joint_mit_p_max_.fill(mit_p_max_);
+            joint_mit_v_max_.fill(mit_v_max_);
+            joint_mit_kp_max_.fill(mit_kp_max_);
+            joint_mit_kd_max_.fill(mit_kd_max_);
+            joint_mit_t_max_.fill(mit_t_max_);
+            joint_mit_vel_.fill(mit_vel_);
+            joint_mit_kp_.fill(mit_kp_);
+            joint_mit_kd_.fill(mit_kd_);
+            joint_mit_torque_.fill(mit_torque_);
+
+            load_array_override("arm_joint_mit_p_maxs", joint_mit_p_max_);
+            load_array_override("arm_joint_mit_v_maxs", joint_mit_v_max_);
+            load_array_override("arm_joint_mit_kp_maxs", joint_mit_kp_max_);
+            load_array_override("arm_joint_mit_kd_maxs", joint_mit_kd_max_);
+            load_array_override("arm_joint_mit_t_maxs", joint_mit_t_max_);
+            load_array_override("arm_joint_mit_vels", joint_mit_vel_);
+            load_array_override("arm_joint_mit_kps", joint_mit_kp_);
+            load_array_override("arm_joint_mit_kds", joint_mit_kd_);
+            load_array_override("arm_joint_mit_torques", joint_mit_torque_);
+
+            gripper_mit_p_max_  = mit_p_max_;
+            gripper_mit_v_max_  = mit_v_max_;
+            gripper_mit_kp_max_ = mit_kp_max_;
+            gripper_mit_kd_max_ = mit_kd_max_;
+            gripper_mit_t_max_  = mit_t_max_;
+            gripper_mit_vel_    = mit_vel_;
+            gripper_mit_kp_     = mit_kp_;
+            gripper_mit_kd_     = mit_kd_;
+            gripper_mit_torque_ = mit_torque_;
+
+            image_pitch_mit_p_max_  = mit_p_max_;
+            image_pitch_mit_v_max_  = mit_v_max_;
+            image_pitch_mit_kp_max_ = mit_kp_max_;
+            image_pitch_mit_kd_max_ = mit_kd_max_;
+            image_pitch_mit_t_max_  = mit_t_max_;
+            image_pitch_mit_vel_    = mit_vel_;
+            image_pitch_mit_kp_     = mit_kp_;
+            image_pitch_mit_kd_     = mit_kd_;
+            image_pitch_mit_torque_ = mit_torque_;
+
+            maybe_override("arm_gripper_mit_p_max", gripper_mit_p_max_);
+            maybe_override("arm_gripper_mit_v_max", gripper_mit_v_max_);
+            maybe_override("arm_gripper_mit_kp_max", gripper_mit_kp_max_);
+            maybe_override("arm_gripper_mit_kd_max", gripper_mit_kd_max_);
+            maybe_override("arm_gripper_mit_t_max", gripper_mit_t_max_);
+            maybe_override("arm_gripper_mit_vel", gripper_mit_vel_);
+            maybe_override("arm_gripper_mit_kp", gripper_mit_kp_);
+            maybe_override("arm_gripper_mit_kd", gripper_mit_kd_);
+            maybe_override("arm_gripper_mit_torque", gripper_mit_torque_);
+
+            maybe_override("arm_image_pitch_mit_p_max", image_pitch_mit_p_max_);
+            maybe_override("arm_image_pitch_mit_v_max", image_pitch_mit_v_max_);
+            maybe_override("arm_image_pitch_mit_kp_max", image_pitch_mit_kp_max_);
+            maybe_override("arm_image_pitch_mit_kd_max", image_pitch_mit_kd_max_);
+            maybe_override("arm_image_pitch_mit_t_max", image_pitch_mit_t_max_);
+            maybe_override("arm_image_pitch_mit_vel", image_pitch_mit_vel_);
+            maybe_override("arm_image_pitch_mit_kp", image_pitch_mit_kp_);
+            maybe_override("arm_image_pitch_mit_kd", image_pitch_mit_kd_);
+            maybe_override("arm_image_pitch_mit_torque", image_pitch_mit_torque_);
+
+            for (std::size_t i = 0; i < joint_mit_p_max_.size(); ++i) {
+                joint[i].set_mit_limits(
+                    joint_mit_p_max_[i], joint_mit_v_max_[i], joint_mit_kp_max_[i],
+                    joint_mit_kd_max_[i], joint_mit_t_max_[i]);
             }
-            gripper.set_mit_limits(mit_p_max_, mit_v_max_, mit_kp_max_, mit_kd_max_, mit_t_max_);
             image_pitch.set_mit_limits(
-                mit_p_max_, mit_v_max_, mit_kp_max_, mit_kd_max_, mit_t_max_);
+                image_pitch_mit_p_max_, image_pitch_mit_v_max_, image_pitch_mit_kp_max_,
+                image_pitch_mit_kd_max_, image_pitch_mit_t_max_);
+            gripper.set_mit_limits(
+                gripper_mit_p_max_, gripper_mit_v_max_, gripper_mit_kp_max_,
+                gripper_mit_kd_max_, gripper_mit_t_max_);
         }
 
         void update_arm_motors() {
@@ -523,9 +712,13 @@ private:
         OutputInterface<double> yaw_imu_angle;
         librmcs::device::Bmi088 bmi088_;
         std::array<uint32_t, 6> arm_dm_can_ids_{};
+        std::array<std::size_t, 6> joint_feedback_settle_cycles_remaining_{};
         uint32_t gripper_dm_can_id_{0};
         uint32_t image_pitch_dm_can_id_{0};
+        std::size_t gripper_feedback_settle_cycles_remaining_{0};
+        std::size_t image_pitch_feedback_settle_cycles_remaining_{0};
         bool force_dm_enable_{false};
+        std::size_t feedback_settle_cycles_{200};
         double mit_p_max_{0.0};
         double mit_v_max_{0.0};
         double mit_kp_max_{0.0};
@@ -535,6 +728,33 @@ private:
         double mit_kp_{0.0};
         double mit_kd_{0.0};
         double mit_torque_{0.0};
+        std::array<double, 6> joint_mit_p_max_{};
+        std::array<double, 6> joint_mit_v_max_{};
+        std::array<double, 6> joint_mit_kp_max_{};
+        std::array<double, 6> joint_mit_kd_max_{};
+        std::array<double, 6> joint_mit_t_max_{};
+        std::array<double, 6> joint_mit_vel_{};
+        std::array<double, 6> joint_mit_kp_{};
+        std::array<double, 6> joint_mit_kd_{};
+        std::array<double, 6> joint_mit_torque_{};
+        double gripper_mit_p_max_{0.0};
+        double gripper_mit_v_max_{0.0};
+        double gripper_mit_kp_max_{0.0};
+        double gripper_mit_kd_max_{0.0};
+        double gripper_mit_t_max_{0.0};
+        double gripper_mit_vel_{0.0};
+        double gripper_mit_kp_{0.0};
+        double gripper_mit_kd_{0.0};
+        double gripper_mit_torque_{0.0};
+        double image_pitch_mit_p_max_{0.0};
+        double image_pitch_mit_v_max_{0.0};
+        double image_pitch_mit_kp_max_{0.0};
+        double image_pitch_mit_kd_max_{0.0};
+        double image_pitch_mit_t_max_{0.0};
+        double image_pitch_mit_vel_{0.0};
+        double image_pitch_mit_kp_{0.0};
+        double image_pitch_mit_kd_{0.0};
+        double image_pitch_mit_torque_{0.0};
         std::array<InputInterface<double>, 6> joint_target_theta_;
         InputInterface<double> gripper_target_theta_;
         InputInterface<double> image_pitch_target_theta_;

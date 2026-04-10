@@ -72,9 +72,13 @@ public:
         raw_angle_to_angle_coefficient_ = angle_to_raw_angle_coefficient_ = 0.0;
         raw_current_to_torque_coefficient_ = torque_to_raw_current_coefficient_ = 0.0;
 
-        status_component.register_output(name_prefix + "/angle", angle_, 0.0);
-        status_component.register_output(name_prefix + "/velocity", velocity_, 0.0);
-        status_component.register_output(name_prefix + "/torque", torque_, 0.0);
+        status_component.register_output(name_prefix + "/angle", angle_, NAN);
+        status_component.register_output(name_prefix + "/velocity", velocity_, NAN);
+        status_component.register_output(name_prefix + "/torque", torque_, NAN);
+        status_component.register_output(name_prefix + "/id", id, static_cast<uint8_t>(0));
+        status_component.register_output(name_prefix + "/state", state, static_cast<uint8_t>(0));
+        status_component.register_output(name_prefix + "/temperature_mos", T_mos, NAN);
+        status_component.register_output(name_prefix + "/temperature_coil", T_coil, NAN);
 
         status_component.register_output(name_prefix + "/motor", motor_, this);
 
@@ -129,23 +133,32 @@ public:
     void store_status(uint64_t can_result) {
 
         can_result_.store(can_result, std::memory_order::relaxed);
+        has_feedback_.store(true, std::memory_order::relaxed);
     }
     void update() {
+        if (!has_feedback_.load(std::memory_order_relaxed)) {
+            *angle_    = NAN;
+            *velocity_ = NAN;
+            *torque_   = NAN;
+            *T_mos     = NAN;
+            *T_coil    = NAN;
+            *id        = 0;
+            *state     = 0;
+            return;
+        }
+
         uint64_t value = can_result_.load(std::memory_order_relaxed);
 
         uint8_t rx_buff[8];
         std::memcpy(rx_buff, &value, sizeof(value));
-        *id            = (rx_buff[0]) & 0xff;
-        *state         = (rx_buff[0]) >> 4;
+        *id            = rx_buff[0] & 0x0F;
+        *state         = (rx_buff[0] >> 4) & 0x0F;
         uint16_t p_int = (rx_buff[1] << 8) | rx_buff[2];
         uint16_t v_int = (rx_buff[3] << 4) | (rx_buff[4] >> 4);
         uint16_t t_int = ((rx_buff[4] & 0xF) << 8) | rx_buff[5];
-        uint16_t angle = p_int - encoder_zero_point_;
-        if (angle < 0)
-            angle += raw_angle_max_;
-        *angle_    = angle < raw_angle_max_ / 2
-                       ? raw_angle_to_angle_coefficient_ * angle
-                       : -2 * std::numbers::pi + raw_angle_to_angle_coefficient_ * angle;
+        // DM MIT feedback position is already encoded over [-P_MAX, P_MAX].
+        // Do not treat it as a raw encoder count or apply zero-point remapping here.
+        *angle_    = uint_to_double(p_int, -P_MAX, P_MAX, 16);
         *velocity_ = uint_to_double(v_int, -VMAX, VMAX, 12);
         *torque_   = uint_to_double(t_int, -TMAX, TMAX, 12);
 
@@ -210,10 +223,12 @@ public:
     double get_velocity() { return *velocity_; }
     double get_torque() { return *torque_; }
     double get_state() { return *state; }
+    bool has_feedback() const { return has_feedback_.load(std::memory_order::relaxed); }
     double get_T_coil() { return *T_coil; }
 
 private:
     std::atomic<uint64_t> can_result_ = 0;
+    std::atomic_bool has_feedback_{false};
 
     static double uint_to_double(int x_int, double x_min, double x_max, int bits) {
         double span   = x_max - x_min;

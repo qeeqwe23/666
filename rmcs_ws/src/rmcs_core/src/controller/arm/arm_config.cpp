@@ -56,23 +56,31 @@ public:
             joint[i].update(angle, *joint_motor_velocity[i], *joint_motor_torque[i]);
         }
 
+        auto finite_or_last = [this](std::size_t index, double value) {
+            if (std::isfinite(value)) {
+                published_joint_positions_[index] = value;
+            }
+            return published_joint_positions_[index];
+        };
+
         sensor_msgs::msg::JointState msg;
         msg.header.stamp    = this->now();
         msg.header.frame_id = "base_link";
         msg.name            = {"joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6"};
         msg.position        = {
-            *joint_motor_angle[0],
-            *joint_encode_angle,
-            *joint_motor_angle[2],
-            *joint_motor_angle[3],
-            *joint_motor_angle[4],
-            *joint_motor_angle[5]};
+            finite_or_last(0, *joint_motor_angle[0]),
+            finite_or_last(1, *joint_encode_angle),
+            finite_or_last(2, *joint_motor_angle[2]),
+            finite_or_last(3, *joint_motor_angle[3]),
+            finite_or_last(4, *joint_motor_angle[4]),
+            finite_or_last(5, *joint_motor_angle[5])};
         joint_states_pub->publish(msg);
     }
 
 private:
     static constexpr std::size_t num_axis = 6;
     rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr joint_states_pub;
+    std::array<double, num_axis> published_joint_positions_{};
 
     void modify_link_length(const urdf::Model& model) {
         link[0].load_length(model.getJoint("joint_2")->parent_to_joint_origin_transform.position.z);

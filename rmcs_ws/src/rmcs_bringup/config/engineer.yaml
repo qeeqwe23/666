@@ -5,6 +5,7 @@ rmcs_executor:
       # Right board + arm control (image transmission bypassed).
       - rmcs_core::hardware::Engineer -> engineer_hardware
       - rmcs_core::controller::arm::ArmConfig -> arm_config
+      - rmcs_core::controller::arm::ArmController -> arm_controller
       - rmcs_core::controller::arm::ArmSolver -> arm_solver
       - rmcs_core::broadcaster::ValueBroadcaster -> value_broadcaster
 engineer_hardware:
@@ -15,6 +16,7 @@ engineer_hardware:
     dummy_arm_torque: false
     dummy_right_board_torque: false
     dummy_image_transmission: true
+    use_arm_controller: true
     force_dm_enable: false
     dm_can_id: 11
     arm_dm_can_ids: [5, 0, 0, 0, 0, 0]
@@ -30,6 +32,37 @@ engineer_hardware:
     arm_mit_kp: 0.1
     arm_mit_kd: 0.1
     arm_mit_torque: 0.0
+    # Per-joint override (index 0~5 -> joint_1~joint_6).
+    # NOTE: ROS2 YAML cannot infer type from [] here, so use explicit double arrays.
+    arm_joint_mit_p_maxs: [12.5, 12.5, 12.5, 12.5, 12.5, 12.5]
+    arm_joint_mit_v_maxs: [30.0, 30.0, 30.0, 30.0, 30.0, 30.0]
+    arm_joint_mit_kp_maxs: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0]
+    arm_joint_mit_kd_maxs: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0]
+    arm_joint_mit_t_maxs: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0]
+    arm_joint_mit_vels: [0.01, 0.00, 0.01, 0.01, 0.01, 0.01]
+    arm_joint_mit_kps: [0.01, 0.0, 0.1, 0.1, 0.1, 0.1]
+    arm_joint_mit_kds: [0.02, 0.0, 0.1, 0.1, 0.1, 0.1]
+    arm_joint_mit_torques: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    arm_feedback_settle_cycles: 200
+    # End-effector override, NAN means use arm_mit_* defaults.
+    arm_gripper_mit_p_max: .nan
+    arm_gripper_mit_v_max: .nan
+    arm_gripper_mit_kp_max: .nan
+    arm_gripper_mit_kd_max: .nan
+    arm_gripper_mit_t_max: .nan
+    arm_gripper_mit_vel: .nan
+    arm_gripper_mit_kp: .nan
+    arm_gripper_mit_kd: .nan
+    arm_gripper_mit_torque: .nan
+    arm_image_pitch_mit_p_max: .nan
+    arm_image_pitch_mit_v_max: .nan
+    arm_image_pitch_mit_kp_max: .nan
+    arm_image_pitch_mit_kd_max: .nan
+    arm_image_pitch_mit_t_max: .nan
+    arm_image_pitch_mit_vel: .nan
+    arm_image_pitch_mit_kp: .nan
+    arm_image_pitch_mit_kd: .nan
+    arm_image_pitch_mit_torque: .nan
     dummy_arm_enable: true
     dummy_arm_targets: [1.5, 0.0, 0.0, 0.0, 0.0, 0.0]
     dummy_gripper_target: 0.0
@@ -88,4 +121,12 @@ arm_solver:
       - "gravity"
       - "pid"
       - "friction"
+
+arm_controller:
+  ros__parameters:
+    allow_without_remote: true
+    required_feedback_joint_indices: [1]
+    auto_walk_joint_target: [0.0, 1.23, -1.36, 0.0, 0.63, 0.0]
+    image_pitch_qmin: -0.7
+    image_pitch_qmax: 2.2
     
