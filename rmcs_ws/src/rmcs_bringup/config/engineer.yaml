@@ -2,18 +2,38 @@ rmcs_executor:
   ros__parameters:
     update_rate: 1000.0
     components:
-      # Single-board bringup: hardware + minimal broadcaster for motor telemetry.
+      # Right board + arm control (image transmission bypassed).
       - rmcs_core::hardware::Engineer -> engineer_hardware
+      - rmcs_core::controller::arm::ArmConfig -> arm_config
+      - rmcs_core::controller::arm::ArmSolver -> arm_solver
       - rmcs_core::broadcaster::ValueBroadcaster -> value_broadcaster
 engineer_hardware:
   ros__parameters:
-    arm_board_usb_pid: 0
+    arm_board_usb_pid: 29431
     left_board_usb_pid: 0
-    right_board_usb_pid: 29431
-    dummy_arm_torque: true
-    dummy_right_board_torque: true
-    force_dm_enable: true
+    right_board_usb_pid: 0
+    dummy_arm_torque: false
+    dummy_right_board_torque: false
+    dummy_image_transmission: true
+    force_dm_enable: false
     dm_can_id: 11
+    arm_dm_can_ids: [5, 0, 0, 0, 0, 0]
+    arm_gripper_dm_can_id: 0
+    arm_image_pitch_dm_can_id: 0
+    arm_force_dm_enable: false
+    arm_mit_p_max: 12.5
+    arm_mit_v_max: 30.0
+    arm_mit_kp_max: 10.0
+    arm_mit_kd_max: 10.0
+    arm_mit_t_max: 10.0
+    arm_mit_vel: 0.01
+    arm_mit_kp: 0.1
+    arm_mit_kd: 0.1
+    arm_mit_torque: 0.0
+    dummy_arm_enable: true
+    dummy_arm_targets: [1.5, 0.0, 0.0, 0.0, 0.0, 0.0]
+    dummy_gripper_target: 0.0
+    dummy_image_pitch_target: 0.0
     gripper_zero_point: 6264
     image_pitch_zero_point: 47534
     joint6_zero_point: 0
@@ -36,7 +56,36 @@ engineer_hardware:
 value_broadcaster:
   ros__parameters:
     forward_list:
-      - "/chassis/big_yaw/angle"
-      - "/chassis/big_yaw/velocity"
-      - "/chassis/big_yaw/torque"
+      - "/arm/joint_1/motor/angle"
+      - "/arm/joint_1/motor/velocity"
+      - "/arm/joint_1/motor/torque"
+      - "/arm/joint_2/motor/angle"
+      - "/arm/joint_2/motor/velocity"
+      - "/arm/joint_2/motor/torque"
+      - "/arm/joint_3/motor/angle"
+      - "/arm/joint_3/motor/velocity"
+      - "/arm/joint_3/motor/torque"
+      - "/arm/joint_4/motor/angle"
+      - "/arm/joint_4/motor/velocity"
+      - "/arm/joint_4/motor/torque"
+      - "/arm/joint_5/motor/angle"
+      - "/arm/joint_5/motor/velocity"
+      - "/arm/joint_5/motor/torque"
+      - "/arm/joint_6/motor/angle"
+      - "/arm/joint_6/motor/velocity"
+      - "/arm/joint_6/motor/torque"
+      - "/arm/gripper/motor/angle"
+      - "/arm/gripper/motor/velocity"
+      - "/arm/gripper/motor/torque"
+      - "/arm/image_pitch/motor/angle"
+      - "/arm/image_pitch/motor/velocity"
+      - "/arm/image_pitch/motor/torque"
+      - "/arm/joint_2/encoder/angle"
+
+arm_solver:
+  ros__parameters:
+    controller_list:
+      - "gravity"
+      - "pid"
+      - "friction"
     

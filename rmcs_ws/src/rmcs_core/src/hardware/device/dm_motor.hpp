@@ -30,6 +30,11 @@ struct DMMotorConfig {
     double reversed;
     bool multi_turn_angle_enabled;
     double iq;
+    double p_max;
+    double v_max;
+    double kp_max;
+    double kd_max;
+    double t_max;
 
     explicit DMMotorConfig(DMMotorType motor_type) {
         this->encoder_zero_point       = 0;
@@ -37,11 +42,21 @@ struct DMMotorConfig {
         this->reversed                 = 1.0;
         this->multi_turn_angle_enabled = false;
         this->gear_ratio               = 1.0;
+        this->p_max                    = 0.0;
+        this->v_max                    = 0.0;
+        this->kp_max                   = 0.0;
+        this->kd_max                   = 0.0;
+        this->t_max                    = 0.0;
     }
     DMMotorConfig& set_encoder_zero_point(int value) { return encoder_zero_point = value, *this; }
     DMMotorConfig& set_gear_ratio(double value) { return gear_ratio = value, *this; }
     DMMotorConfig& reverse() { return reversed = -1.0, *this; }
     DMMotorConfig& enable_multi_turn_angle() { return multi_turn_angle_enabled = true, *this; }
+    DMMotorConfig& set_p_max(double value) { return p_max = value, *this; }
+    DMMotorConfig& set_v_max(double value) { return v_max = value, *this; }
+    DMMotorConfig& set_kp_max(double value) { return kp_max = value, *this; }
+    DMMotorConfig& set_kd_max(double value) { return kd_max = value, *this; }
+    DMMotorConfig& set_t_max(double value) { return t_max = value, *this; }
 };
 
 class DMMotor {
@@ -63,7 +78,7 @@ public:
 
         status_component.register_output(name_prefix + "/motor", motor_, this);
 
-        command_component.register_input(name_prefix + "/control_torque", control_torque_);
+        command_component.register_input(name_prefix + "/control_torque", control_torque_, false);
     }
     DMMotor(const DMMotor&)            = delete;
     DMMotor& operator=(const DMMotor&) = delete;
@@ -98,6 +113,17 @@ public:
 
         multi_turn_angle_enabled_ = config.multi_turn_angle_enabled;
         angle_multi_turn_         = 0;
+
+        if (config.p_max > 0.0)
+            P_MAX = config.p_max;
+        if (config.v_max > 0.0)
+            V_MAX = config.v_max;
+        if (config.kp_max > 0.0)
+            KP_MAX = config.kp_max;
+        if (config.kd_max > 0.0)
+            KD_MAX = config.kd_max;
+        if (config.t_max > 0.0)
+            T_MAX = config.t_max;
     }
 
     void store_status(uint64_t can_result) {
@@ -129,7 +155,7 @@ public:
 
     uint64_t generate_torque_command() {
         uint64_t result;
-        double torque = *control_torque_;
+        double torque = control_torque_.ready() ? *control_torque_ : 0.0;
         if (std::isnan(torque)) {
             torque = 0.0;
         }
@@ -140,6 +166,40 @@ public:
         tx_buff[7]         = tor_tmp;
         std::copy(tx_buff, tx_buff + 8, reinterpret_cast<uint8_t*>(&result));
         return result;
+    }
+
+    uint64_t generate_mit_command(double pos, double vel, double kp, double kd, double tor) {
+        if (P_MAX <= 0.0 || V_MAX <= 0.0 || T_MAX <= 0.0 || KP_MAX <= 0.0 || KD_MAX <= 0.0)
+            throw std::runtime_error{"MIT control range is not configured"};
+        uint16_t pos_tmp = double_to_uint(pos, -P_MAX, P_MAX, 16);
+        uint16_t vel_tmp = double_to_uint(vel, -V_MAX, V_MAX, 12);
+        uint16_t tor_tmp = double_to_uint(tor, -T_MAX, T_MAX, 12);
+        uint16_t kp_tmp  = double_to_uint(kp, 0, KP_MAX, 12);
+        uint16_t kd_tmp  = double_to_uint(kd, 0, KD_MAX, 12);
+
+        uint8_t tx_buff[8] = {0};
+        tx_buff[0]         = (pos_tmp >> 8);
+        tx_buff[1]         = pos_tmp;
+        tx_buff[2]         = (vel_tmp >> 4);
+        tx_buff[3]         = ((vel_tmp & 0xF) << 4) | (kp_tmp >> 8);
+        tx_buff[4]         = kp_tmp;
+        tx_buff[5]         = (kd_tmp >> 4);
+        tx_buff[6]         = ((kd_tmp & 0xF) << 4) | (tor_tmp >> 8);
+        tx_buff[7]         = tor_tmp;
+        return std::bit_cast<uint64_t>(tx_buff);
+    }
+
+    void set_mit_limits(double p_max, double v_max, double kp_max, double kd_max, double t_max) {
+        if (p_max > 0.0)
+            P_MAX = p_max;
+        if (v_max > 0.0)
+            V_MAX = v_max;
+        if (kp_max > 0.0)
+            KP_MAX = kp_max;
+        if (kd_max > 0.0)
+            KD_MAX = kd_max;
+        if (t_max > 0.0)
+            T_MAX = t_max;
     }
 
     static uint64_t dm_enable_command() { return std::bit_cast<uint64_t>(DM_ENABLE); }
@@ -180,6 +240,7 @@ private:
     double raw_current_to_torque_coefficient_, torque_to_raw_current_coefficient_;
 
     double VMAX, TMAX;
+    double P_MAX{0.0}, V_MAX{0.0}, KP_MAX{0.0}, KD_MAX{0.0}, T_MAX{0.0};
     static constexpr uint8_t DM_ENABLE[8]      = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFC};
     static constexpr uint8_t DM_CLOSE[8]       = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFD};
     static constexpr uint8_t DM_CLEAR_ERROR[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFB};
