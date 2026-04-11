@@ -2,24 +2,27 @@ rmcs_executor:
   ros__parameters:
     update_rate: 1000.0
     components:
-      # Right board + arm control (image transmission bypassed).
       - rmcs_core::hardware::Engineer -> engineer_hardware
+      # Chassis hardware is now an Engineer submodule driven by engineer_hardware.left_board_usb_pid.
+      # - rmcs_core::hardware::LeftBoardOmniDM -> left_board_omni_dm
       - rmcs_core::controller::arm::ArmConfig -> arm_config
       - rmcs_core::controller::arm::ArmController -> arm_controller
       - rmcs_core::controller::arm::ArmSolver -> arm_solver
+      - rmcs_core::controller::chassis::OmniLeftBoardDMController -> omni_left_board_dm_controller
       - rmcs_core::broadcaster::ValueBroadcaster -> value_broadcaster
 engineer_hardware:
   ros__parameters:
-    arm_board_usb_pid: 29431
-    left_board_usb_pid: 0
+    arm_board_usb_pid: 39912
+    left_board_usb_pid: 29431
     right_board_usb_pid: 0
+    dummy_chassis_inputs: false
     dummy_arm_torque: false
     dummy_right_board_torque: false
     dummy_image_transmission: true
     use_arm_controller: true
     force_dm_enable: false
     dm_can_id: 11
-    arm_dm_can_ids: [5, 0, 0, 0, 0, 0]
+    arm_dm_can_ids: [0, 0, 0, 0, 0, 0]
     arm_gripper_dm_can_id: 0
     arm_image_pitch_dm_can_id: 0
     arm_force_dm_enable: false
@@ -84,8 +87,44 @@ engineer_hardware:
     leg_rb_ecd_zero_point: 222758
     leg_rf_ecd_zero_point: 123271
     big_yaw_zero_point: 30133
+    dummy_joystick_left: [0.0, 0.0]
+    dummy_joystick_right: [0.0, 0.0]
+    dummy_mouse_velocity: [0.0, 0.0]
+    dummy_switch_left: 2
+    dummy_switch_right: 2
+    dummy_mouse_buttons: 0
+    dummy_keyboard_mask: 0
+    dummy_yaw_imu_angle: 0.0
+    dummy_yaw_imu_velocity: 0.0
+    dummy_arm_custom_big_yaw: 0.0
+    dummy_chassis_big_yaw_angle: 0.0
+    wheel_dm_can_ids: [5, 0, 0, 0]
+    wheel_force_dm_enable: false
+    wheel_feedback_settle_cycles: 50
+    wheel_mit_p_max: 12.5
+    wheel_mit_v_max: 30.0
+    wheel_mit_kp_max: 10.0
+    wheel_mit_kd_max: 10.0
+    wheel_mit_t_max: 10.0
+    wheel_mit_vel: 0.01
+    wheel_mit_kp: 0.1
+    wheel_mit_kd: 0.1
+    wheel_mit_torque: 0.0
+    wheel_joint_mit_p_maxs: [12.5, 12.5, 12.5, 12.5]
+    wheel_joint_mit_v_maxs: [30.0, 30.0, 30.0, 30.0]
+    wheel_joint_mit_kp_maxs: [10.0, 10.0, 10.0, 10.0]
+    wheel_joint_mit_kd_maxs: [10.0, 10.0, 10.0, 10.0]
+    wheel_joint_mit_t_maxs: [10.0, 10.0, 10.0, 10.0]
+    wheel_joint_mit_vels: [0.01, 0.01, 0.01, 0.01]
+    wheel_joint_mit_kps: [0.1, 0.1, 0.1, 0.1]
+    wheel_joint_mit_kds: [0.1, 0.1, 0.1, 0.1]
+    wheel_joint_mit_torques: [0.0, 0.0, 0.0, 0.0]
 
-# Minimal telemetry forwarding for arm motors.
+omni_left_board_dm_controller:
+  ros__parameters:
+    integration_scale: 0.0008
+    required_feedback_indices: [0]
+
 value_broadcaster:
   ros__parameters:
     forward_list:
@@ -116,12 +155,34 @@ value_broadcaster:
       - "/arm/joint_2/encoder/angle"
       - "/remote/switch/left"
       - "/remote/switch/right"
-      - "/remote/rotary_knob_switch"
       - "/remote/joystick/left"
       - "/remote/joystick/right"
       - "/remote/mouse/velocity"
       - "/remote/mouse"
       - "/remote/keyboard"
+      - "/chassis/omni/wheel_1/motor/angle"
+      - "/chassis/omni/wheel_2/motor/angle"
+      - "/chassis/omni/wheel_3/motor/angle"
+      - "/chassis/omni/wheel_4/motor/angle"
+      - "/chassis/omni/wheel_1/motor/velocity"
+      - "/chassis/omni/wheel_2/motor/velocity"
+      - "/chassis/omni/wheel_3/motor/velocity"
+      - "/chassis/omni/wheel_4/motor/velocity"
+      - "/chassis/omni/wheel_1/motor/torque"
+      - "/chassis/omni/wheel_2/motor/torque"
+      - "/chassis/omni/wheel_3/motor/torque"
+      - "/chassis/omni/wheel_4/motor/torque"
+      - "/chassis/omni/wheel_1/target_theta"
+      - "/chassis/omni/wheel_2/target_theta"
+      - "/chassis/omni/wheel_3/target_theta"
+      - "/chassis/omni/wheel_4/target_theta"
+      - "/chassis/omni/wheel_1/target_delta"
+      - "/chassis/omni/wheel_2/target_delta"
+      - "/chassis/omni/wheel_3/target_delta"
+      - "/chassis/omni/wheel_4/target_delta"
+      - "/chassis/omni/x"
+      - "/chassis/omni/y"
+      - "/chassis/omni/w"
 
 arm_solver:
   ros__parameters:
@@ -137,4 +198,3 @@ arm_controller:
     auto_walk_joint_target: [0.0, 1.23, -1.36, 0.0, 0.63, 0.0]
     image_pitch_qmin: -0.7
     image_pitch_qmax: 2.2
-    

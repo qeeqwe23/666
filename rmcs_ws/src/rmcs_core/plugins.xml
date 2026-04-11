@@ -5,6 +5,12 @@
   <class type="rmcs_core::hardware::Engineer" base_class_type="rmcs_executor::Component">
     <description>Test plugin.</description>
   </class>
+  <class type="rmcs_core::hardware::EngineerLeftBoardChassisDummy" base_class_type="rmcs_executor::Component">
+    <description>Dummy inputs for left-board-only chassis bringup.</description>
+  </class>
+  <class type="rmcs_core::hardware::LeftBoardOmniDM" base_class_type="rmcs_executor::Component">
+    <description>Left board four-wheel DM MIT hardware.</description>
+  </class>
   <class type="rmcs_core::controller::arm::ArmConfig" base_class_type="rmcs_executor::Component">
     <description>Test plugin.</description>
   </class>
@@ -61,5 +67,11 @@
   </class>
   <class type="rmcs_core::controller::chassis::SteeringWheelController" base_class_type="rmcs_executor::Component">
     <description>Test plugin.</description>
+  </class>
+  <class type="rmcs_core::controller::chassis::OmniLeftBoardController" base_class_type="rmcs_executor::Component">
+    <description>Omni chassis controller for four motors on the left board.</description>
+  </class>
+  <class type="rmcs_core::controller::chassis::OmniLeftBoardDMController" base_class_type="rmcs_executor::Component">
+    <description>Omni chassis target integrator for left-board DM MIT hardware.</description>
   </class>
 </library>

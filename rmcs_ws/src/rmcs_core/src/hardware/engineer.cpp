@@ -22,7 +22,10 @@
 #include <rclcpp/node_options.hpp>
 #include <rmcs_description/tf_description.hpp>
 #include <rmcs_executor/component.hpp>
+#include <rmcs_msgs/keyboard.hpp>
+#include <rmcs_msgs/mouse.hpp>
 #include <rmcs_msgs/serial_interface.hpp>
+#include <rmcs_msgs/switch.hpp>
 #include <std_msgs/msg/int32.hpp>
 #include <vector>
 namespace rmcs_core::hardware {
@@ -40,14 +43,29 @@ public:
         const int arm_pid  = static_cast<int>(get_parameter("arm_board_usb_pid").as_int());
         const int left_pid = static_cast<int>(get_parameter("left_board_usb_pid").as_int());
         const int right_pid = static_cast<int>(get_parameter("right_board_usb_pid").as_int());
+        if (!has_parameter("dummy_chassis_inputs")) {
+            declare_parameter("dummy_chassis_inputs", false);
+        }
+        const bool dummy_chassis_inputs = get_parameter("dummy_chassis_inputs").as_bool();
 
         bool use_arm_controller = false;
         get_parameter("use_arm_controller", use_arm_controller);
         publish_dummy_arm_targets_ = !use_arm_controller;
+        publish_dummy_chassis_inputs_ = dummy_chassis_inputs && arm_pid <= 0;
         RCLCPP_INFO(
             logger_,
-            "Engineer startup: use_arm_controller=%d publish_dummy_arm_targets=%d",
-            use_arm_controller ? 1 : 0, publish_dummy_arm_targets_ ? 1 : 0);
+            "Engineer startup: use_arm_controller=%d publish_dummy_arm_targets=%d "
+            "dummy_chassis_inputs=%d chassis_dummy_fill=%d",
+            use_arm_controller ? 1 : 0,
+            publish_dummy_arm_targets_ ? 1 : 0,
+            dummy_chassis_inputs ? 1 : 0,
+            publish_dummy_chassis_inputs_ ? 1 : 0);
+        RCLCPP_INFO(
+            logger_,
+            "Engineer dummy-fill board availability: arm_pid=%d left_pid=%d right_pid=%d",
+            arm_pid,
+            left_pid,
+            right_pid);
 
         if (publish_dummy_arm_targets_) {
             for (std::size_t i = 0; i < dummy_joint_target_theta_.size(); ++i) {
@@ -57,6 +75,19 @@ public:
             register_output("/arm/gripper/target_theta", dummy_gripper_target_theta_, 0.0);
             register_output("/arm/image_pitch/target_theta", dummy_image_pitch_target_theta_, 0.0);
             register_output("/arm/enable_flag", dummy_arm_enable_flag_, true);
+        }
+        if (publish_dummy_chassis_inputs_) {
+            register_output("/remote/joystick/left", joystick_left_, Eigen::Vector2d::Zero());
+            register_output("/remote/joystick/right", joystick_right_, Eigen::Vector2d::Zero());
+            register_output("/remote/switch/left", switch_left_, rmcs_msgs::Switch::DOWN);
+            register_output("/remote/switch/right", switch_right_, rmcs_msgs::Switch::DOWN);
+            register_output("/remote/mouse/velocity", mouse_velocity_, Eigen::Vector2d::Zero());
+            register_output("/remote/mouse", mouse_, rmcs_msgs::Mouse::zero());
+            register_output("/remote/keyboard", keyboard_, rmcs_msgs::Keyboard::zero());
+            register_output("yaw_imu_angle", yaw_imu_angle_dummy_, 0.0);
+            register_output("yaw_imu_velocity", yaw_imu_velocity_dummy_, 0.0);
+            register_output("/arm/custom_big_yaw", arm_custom_big_yaw_dummy_, 0.0);
+            register_output("/chassis/big_yaw/angle", chassis_big_yaw_angle_dummy_, 0.0);
         }
 
         bool dummy_arm_torque = false;
@@ -81,7 +112,14 @@ public:
             armboard_ = std::make_unique<ArmBoard>(*this, *engineer_command_, arm_pid);
         }
         if (left_pid > 0) {
-            leftboard_ = std::make_unique<LeftBoard>(*this, *engineer_command_, left_pid);
+            const auto wheel_ids = get_parameter("wheel_dm_can_ids").as_integer_array();
+            use_left_board_omni_dm_ = !wheel_ids.empty();
+            if (use_left_board_omni_dm_) {
+                leftboard_omni_dm_ =
+                    std::make_unique<LeftBoardOmniDMBoard>(*this, *engineer_command_, left_pid);
+            } else {
+                leftboard_ = std::make_unique<LeftBoard>(*this, *engineer_command_, left_pid);
+            }
         }
         if (right_pid > 0) {
             rightboard_ = std::make_unique<RightBoard>(*this, *engineer_command_, right_pid);
@@ -96,11 +134,17 @@ public:
         if (leftboard_) {
             leftboard_->update();
         }
+        if (leftboard_omni_dm_) {
+            leftboard_omni_dm_->update();
+        }
         if (rightboard_) {
             rightboard_->update();
         }
         if (publish_dummy_arm_targets_)
             update_dummy_arm_targets();
+        if (publish_dummy_chassis_inputs_) {
+            update_dummy_missing_inputs();
+        }
     }
     void command() {
         if (armboard_) {
@@ -108,6 +152,9 @@ public:
         }
         if (leftboard_) {
             leftboard_->command();
+        }
+        if (leftboard_omni_dm_) {
+            leftboard_omni_dm_->command();
         }
         if (rightboard_) {
             rightboard_->command();
@@ -123,6 +170,64 @@ private:
         }
         *dummy_gripper_target_theta_ = get_parameter("dummy_gripper_target").as_double();
         *dummy_image_pitch_target_theta_ = get_parameter("dummy_image_pitch_target").as_double();
+    }
+
+    void update_dummy_missing_inputs() {
+        if (publish_dummy_chassis_inputs_) {
+            *joystick_left_            = read_vec2_param("dummy_joystick_left");
+            *joystick_right_           = read_vec2_param("dummy_joystick_right");
+            *mouse_velocity_           = read_vec2_param("dummy_mouse_velocity");
+            *switch_left_              = read_switch_param("dummy_switch_left");
+            *switch_right_             = read_switch_param("dummy_switch_right");
+            *mouse_                    = read_mouse_param("dummy_mouse_buttons");
+            *keyboard_                 = read_keyboard_param("dummy_keyboard_mask");
+            *yaw_imu_angle_dummy_      = get_parameter("dummy_yaw_imu_angle").as_double();
+            *yaw_imu_velocity_dummy_   = get_parameter("dummy_yaw_imu_velocity").as_double();
+            *arm_custom_big_yaw_dummy_ = get_parameter("dummy_arm_custom_big_yaw").as_double();
+            *chassis_big_yaw_angle_dummy_ =
+                get_parameter("dummy_chassis_big_yaw_angle").as_double();
+        }
+    }
+
+    Eigen::Vector2d read_vec2_param(const std::string& name) {
+        const auto values = get_parameter(name).as_double_array();
+        Eigen::Vector2d result = Eigen::Vector2d::Zero();
+        if (!values.empty())
+            result.x() = values[0];
+        if (values.size() > 1)
+            result.y() = values[1];
+        return result;
+    }
+
+    std::array<double, 2> read_double_pair_param(const std::string& name) {
+        const auto values = get_parameter(name).as_double_array();
+        std::array<double, 2> result{0.0, 0.0};
+        if (!values.empty())
+            result[0] = values[0];
+        if (values.size() > 1)
+            result[1] = values[1];
+        return result;
+    }
+
+    rmcs_msgs::Switch read_switch_param(const std::string& name) {
+        const auto value = static_cast<uint8_t>(get_parameter(name).as_int());
+        return static_cast<rmcs_msgs::Switch>(value);
+    }
+
+    rmcs_msgs::Mouse read_mouse_param(const std::string& name) {
+        const auto raw = static_cast<uint8_t>(get_parameter(name).as_int());
+        rmcs_msgs::Mouse mouse = rmcs_msgs::Mouse::zero();
+        mouse.left             = raw & 0x01;
+        mouse.right            = raw & 0x02;
+        return mouse;
+    }
+
+    rmcs_msgs::Keyboard read_keyboard_param(const std::string& name) {
+        const auto mask = static_cast<uint16_t>(get_parameter(name).as_int());
+        rmcs_msgs::Keyboard keyboard = rmcs_msgs::Keyboard::zero();
+        auto* raw                    = reinterpret_cast<uint16_t*>(&keyboard);
+        *raw                         = mask;
+        return keyboard;
     }
 
     rclcpp::Logger logger_;
@@ -219,10 +324,22 @@ private:
     };
     std::shared_ptr<DummyImageTransmission> dummy_image_transmission_;
     bool publish_dummy_arm_targets_{true};
+    bool publish_dummy_chassis_inputs_{false};
     std::array<OutputInterface<double>, 6> dummy_joint_target_theta_{};
     OutputInterface<double> dummy_gripper_target_theta_;
     OutputInterface<double> dummy_image_pitch_target_theta_;
     OutputInterface<bool> dummy_arm_enable_flag_;
+    OutputInterface<Eigen::Vector2d> joystick_left_;
+    OutputInterface<Eigen::Vector2d> joystick_right_;
+    OutputInterface<rmcs_msgs::Switch> switch_left_;
+    OutputInterface<rmcs_msgs::Switch> switch_right_;
+    OutputInterface<Eigen::Vector2d> mouse_velocity_;
+    OutputInterface<rmcs_msgs::Mouse> mouse_;
+    OutputInterface<rmcs_msgs::Keyboard> keyboard_;
+    OutputInterface<double> yaw_imu_angle_dummy_;
+    OutputInterface<double> yaw_imu_velocity_dummy_;
+    OutputInterface<double> arm_custom_big_yaw_dummy_;
+    OutputInterface<double> chassis_big_yaw_angle_dummy_;
     static double normalize_angle(double angle) {
         angle = std::fmod(angle + M_PI, 2 * M_PI);
         return angle < 0 ? angle + M_PI : angle - M_PI;
@@ -762,6 +879,223 @@ private:
 
     };
     std::unique_ptr<ArmBoard> armboard_;
+    class LeftBoardOmniDMBoard final : private librmcs::client::CBoard {
+    public:
+        LeftBoardOmniDMBoard(Engineer& engineer, EngineerCommand& engineer_command, int usb_pid)
+            : librmcs::client::CBoard(usb_pid)
+            , logger_(engineer.get_logger())
+            , wheels{{{engineer, engineer_command, "/chassis/omni/wheel_1/motor"},
+                      {engineer, engineer_command, "/chassis/omni/wheel_2/motor"},
+                      {engineer, engineer_command, "/chassis/omni/wheel_3/motor"},
+                      {engineer, engineer_command, "/chassis/omni/wheel_4/motor"}}}
+            , transmit_buffer_(*this, 32)
+            , event_thread_([this]() { handle_events(); }) {
+            engineer_command.register_input("/chassis/enable_flag", enable_flag_input_);
+            for (std::size_t i = 0; i < wheel_target_theta_.size(); ++i) {
+                engineer_command.register_input(
+                    "/chassis/omni/wheel_" + std::to_string(i + 1) + "/target_theta",
+                    wheel_target_theta_[i]);
+            }
+
+            declare_if_needed(engineer, "wheel_dm_can_ids", rclcpp::ParameterValue{std::vector<int64_t>{}});
+            declare_if_needed(engineer, "wheel_force_dm_enable", rclcpp::ParameterValue{false});
+            declare_if_needed(engineer, "wheel_feedback_settle_cycles", rclcpp::ParameterValue{50});
+            declare_if_needed(engineer, "wheel_mit_p_max", rclcpp::ParameterValue{12.5});
+            declare_if_needed(engineer, "wheel_mit_v_max", rclcpp::ParameterValue{30.0});
+            declare_if_needed(engineer, "wheel_mit_kp_max", rclcpp::ParameterValue{10.0});
+            declare_if_needed(engineer, "wheel_mit_kd_max", rclcpp::ParameterValue{10.0});
+            declare_if_needed(engineer, "wheel_mit_t_max", rclcpp::ParameterValue{10.0});
+            declare_if_needed(engineer, "wheel_mit_vel", rclcpp::ParameterValue{0.0});
+            declare_if_needed(engineer, "wheel_mit_kp", rclcpp::ParameterValue{0.6});
+            declare_if_needed(engineer, "wheel_mit_kd", rclcpp::ParameterValue{0.1});
+            declare_if_needed(engineer, "wheel_mit_torque", rclcpp::ParameterValue{0.0});
+            declare_if_needed(engineer, "wheel_joint_mit_p_maxs", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed(engineer, "wheel_joint_mit_v_maxs", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed(engineer, "wheel_joint_mit_kp_maxs", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed(engineer, "wheel_joint_mit_kd_maxs", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed(engineer, "wheel_joint_mit_t_maxs", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed(engineer, "wheel_joint_mit_vels", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed(engineer, "wheel_joint_mit_kps", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed(engineer, "wheel_joint_mit_kds", rclcpp::ParameterValue{std::vector<double>{}});
+            declare_if_needed(engineer, "wheel_joint_mit_torques", rclcpp::ParameterValue{std::vector<double>{}});
+
+            const auto wheel_ids = engineer.get_parameter("wheel_dm_can_ids").as_integer_array();
+            for (std::size_t i = 0; i < wheel_can_ids_.size(); ++i) {
+                wheel_can_ids_[i] = i < wheel_ids.size() ? static_cast<uint32_t>(wheel_ids[i]) : 0U;
+                RCLCPP_INFO(logger_, "wheel_%zu configured with can_id=%u", i + 1, wheel_can_ids_[i]);
+            }
+
+            force_dm_enable_ = engineer.get_parameter("wheel_force_dm_enable").as_bool();
+            feedback_settle_cycles_ = static_cast<std::size_t>(
+                engineer.get_parameter("wheel_feedback_settle_cycles").as_int());
+
+            joint_mit_p_max_.fill(engineer.get_parameter("wheel_mit_p_max").as_double());
+            joint_mit_v_max_.fill(engineer.get_parameter("wheel_mit_v_max").as_double());
+            joint_mit_kp_max_.fill(engineer.get_parameter("wheel_mit_kp_max").as_double());
+            joint_mit_kd_max_.fill(engineer.get_parameter("wheel_mit_kd_max").as_double());
+            joint_mit_t_max_.fill(engineer.get_parameter("wheel_mit_t_max").as_double());
+            joint_mit_vel_.fill(engineer.get_parameter("wheel_mit_vel").as_double());
+            joint_mit_kp_.fill(engineer.get_parameter("wheel_mit_kp").as_double());
+            joint_mit_kd_.fill(engineer.get_parameter("wheel_mit_kd").as_double());
+            joint_mit_torque_.fill(engineer.get_parameter("wheel_mit_torque").as_double());
+
+            load_array_override(engineer, "wheel_joint_mit_p_maxs", joint_mit_p_max_);
+            load_array_override(engineer, "wheel_joint_mit_v_maxs", joint_mit_v_max_);
+            load_array_override(engineer, "wheel_joint_mit_kp_maxs", joint_mit_kp_max_);
+            load_array_override(engineer, "wheel_joint_mit_kd_maxs", joint_mit_kd_max_);
+            load_array_override(engineer, "wheel_joint_mit_t_maxs", joint_mit_t_max_);
+            load_array_override(engineer, "wheel_joint_mit_vels", joint_mit_vel_);
+            load_array_override(engineer, "wheel_joint_mit_kps", joint_mit_kp_);
+            load_array_override(engineer, "wheel_joint_mit_kds", joint_mit_kd_);
+            load_array_override(engineer, "wheel_joint_mit_torques", joint_mit_torque_);
+
+            for (std::size_t i = 0; i < wheels.size(); ++i) {
+                wheels[i].configure(
+                    device::DMMotorConfig{device::DMMotorType::DM8009}
+                        .set_p_max(joint_mit_p_max_[i])
+                        .set_v_max(joint_mit_v_max_[i])
+                        .set_kp_max(joint_mit_kp_max_[i])
+                        .set_kd_max(joint_mit_kd_max_[i])
+                        .set_t_max(joint_mit_t_max_[i]));
+            }
+        }
+
+        ~LeftBoardOmniDMBoard() final {
+            for (const auto can_id : wheel_can_ids_) {
+                if (can_id == 0)
+                    continue;
+                transmit_buffer_.add_can1_transmission(can_id, device::DMMotor::dm_close_command());
+            }
+            transmit_buffer_.trigger_transmission();
+            stop_handling_events();
+            event_thread_.join();
+        }
+
+        void update() {
+            for (auto& wheel : wheels) {
+                wheel.update();
+            }
+        }
+
+        void command() {
+            auto safe_value = [](double value) { return std::isnan(value) ? 0.0 : value; };
+            struct MitCommand {
+                double vel;
+                double kp;
+                double kd;
+                double torque;
+            };
+
+            auto build_command =
+                [this, safe_value](
+                    device::DMMotor& motor, double pos, const MitCommand& mit,
+                    std::size_t& settle_left) -> uint64_t {
+                if (force_dm_enable_) {
+                    settle_left = 0;
+                    return device::DMMotor::dm_enable_command();
+                }
+                if (!motor.has_feedback()) {
+                    settle_left = feedback_settle_cycles_;
+                    return device::DMMotor::dm_enable_command();
+                }
+                if (settle_left > 0) {
+                    --settle_left;
+                    return device::DMMotor::dm_enable_command();
+                }
+                if (!*enable_flag_input_) {
+                    return device::DMMotor::dm_close_command();
+                }
+                const double state = motor.get_state();
+                if (state != 0.0 && state != 1.0) {
+                    return device::DMMotor::dm_clear_error_command();
+                }
+                if (state == 0.0) {
+                    return device::DMMotor::dm_enable_command();
+                }
+                return motor.generate_mit_command(
+                    safe_value(pos), safe_value(mit.vel), safe_value(mit.kp), safe_value(mit.kd),
+                    safe_value(mit.torque));
+            };
+
+            for (std::size_t i = 0; i < wheels.size(); ++i) {
+                if (wheel_can_ids_[i] == 0)
+                    continue;
+                const MitCommand mit{
+                    .vel    = joint_mit_vel_[i],
+                    .kp     = joint_mit_kp_[i],
+                    .kd     = joint_mit_kd_[i],
+                    .torque = joint_mit_torque_[i],
+                };
+                const auto command =
+                    build_command(wheels[i], *wheel_target_theta_[i], mit, settle_cycles_left_[i]);
+                transmit_buffer_.add_can1_transmission(wheel_can_ids_[i], command);
+            }
+            transmit_buffer_.trigger_transmission();
+        }
+
+    protected:
+        void can1_receive_callback(
+            uint32_t can_id, uint64_t can_data, bool is_extended_can_id,
+            bool is_remote_transmission, uint8_t can_data_length) override {
+            if (is_extended_can_id || is_remote_transmission || can_data_length < 8)
+                return;
+            for (std::size_t i = 0; i < wheel_can_ids_.size(); ++i) {
+                if (wheel_can_ids_[i] == can_id) {
+                    wheels[i].store_status(can_data);
+                    return;
+                }
+            }
+        }
+
+        void can2_receive_callback(
+            uint32_t can_id, uint64_t can_data, bool is_extended_can_id,
+            bool is_remote_transmission, uint8_t can_data_length) override {
+            if (is_extended_can_id || is_remote_transmission || can_data_length < 8)
+                return;
+            for (std::size_t i = 0; i < wheel_can_ids_.size(); ++i) {
+                if (wheel_can_ids_[i] == can_id) {
+                    wheels[i].store_status(can_data);
+                    return;
+                }
+            }
+        }
+
+    private:
+        static void declare_if_needed(
+            Engineer& engineer, const std::string& name, const rclcpp::ParameterValue& value) {
+            if (!engineer.has_parameter(name)) {
+                engineer.declare_parameter(name, value);
+            }
+        }
+
+        static void load_array_override(
+            Engineer& engineer, const std::string& name, std::array<double, 4>& out) {
+            const auto arr = engineer.get_parameter(name).as_double_array();
+            for (std::size_t i = 0; i < out.size() && i < arr.size(); ++i) {
+                out[i] = arr[i];
+            }
+        }
+
+        rclcpp::Logger logger_;
+        std::array<device::DMMotor, 4> wheels;
+        librmcs::client::CBoard::TransmitBuffer transmit_buffer_;
+        std::thread event_thread_;
+        std::array<InputInterface<double>, 4> wheel_target_theta_{};
+        InputInterface<bool> enable_flag_input_;
+        std::array<uint32_t, 4> wheel_can_ids_{};
+        bool force_dm_enable_{false};
+        std::size_t feedback_settle_cycles_{50};
+        std::array<std::size_t, 4> settle_cycles_left_{};
+        std::array<double, 4> joint_mit_p_max_{};
+        std::array<double, 4> joint_mit_v_max_{};
+        std::array<double, 4> joint_mit_kp_max_{};
+        std::array<double, 4> joint_mit_kd_max_{};
+        std::array<double, 4> joint_mit_t_max_{};
+        std::array<double, 4> joint_mit_vel_{};
+        std::array<double, 4> joint_mit_kp_{};
+        std::array<double, 4> joint_mit_kd_{};
+        std::array<double, 4> joint_mit_torque_{};
+    };
     class LeftBoard final
         : private librmcs::client::CBoard
         , rclcpp::Node {
@@ -937,6 +1271,8 @@ private:
         OutputInterface<double> leg_joint_lf_control_theta_error;
     };
     std::unique_ptr<LeftBoard> leftboard_;
+    std::unique_ptr<LeftBoardOmniDMBoard> leftboard_omni_dm_;
+    bool use_left_board_omni_dm_{false};
 
     class RightBoard final
         : private librmcs::client::CBoard

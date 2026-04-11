@@ -1,0 +1,134 @@
+rmcs_executor:
+  ros__parameters:
+    update_rate: 1000.0
+    components:
+      - rmcs_core::hardware::Engineer -> engineer_hardware
+      - rmcs_core::controller::chassis::ChassisController -> chassis_controller
+      - rmcs_core::controller::chassis::SteeringWheelController -> steering_wheel_controller
+      - rmcs_core::controller::leg::LegController -> leg_controller
+      - rmcs_core::broadcaster::ValueBroadcaster -> value_broadcaster
+
+engineer_hardware:
+  ros__parameters:
+    arm_board_usb_pid: 0
+    left_board_usb_pid: 29431
+    right_board_usb_pid: 0
+    dummy_fill_missing_inputs: true
+    dummy_arm_torque: false
+    dummy_right_board_torque: false
+    dummy_image_transmission: true
+    use_arm_controller: false
+    force_dm_enable: false
+    dm_can_id: 11
+    arm_dm_can_ids: [0, 0, 0, 0, 0, 0]
+    arm_gripper_dm_can_id: 0
+    arm_image_pitch_dm_can_id: 0
+    arm_force_dm_enable: false
+    arm_mit_p_max: 12.5
+    arm_mit_v_max: 30.0
+    arm_mit_kp_max: 10.0
+    arm_mit_kd_max: 10.0
+    arm_mit_t_max: 10.0
+    arm_mit_vel: 0.01
+    arm_mit_kp: 0.1
+    arm_mit_kd: 0.1
+    arm_mit_torque: 0.0
+    arm_joint_mit_p_maxs: [12.5, 12.5, 12.5, 12.5, 12.5, 12.5]
+    arm_joint_mit_v_maxs: [30.0, 30.0, 30.0, 30.0, 30.0, 30.0]
+    arm_joint_mit_kp_maxs: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0]
+    arm_joint_mit_kd_maxs: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0]
+    arm_joint_mit_t_maxs: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0]
+    arm_joint_mit_vels: [0.01, 0.00, 0.01, 0.01, 0.01, 0.01]
+    arm_joint_mit_kps: [0.01, 0.0, 0.1, 0.1, 0.1, 0.1]
+    arm_joint_mit_kds: [0.02, 0.0, 0.1, 0.1, 0.1, 0.1]
+    arm_joint_mit_torques: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    arm_feedback_settle_cycles: 200
+    arm_gripper_mit_p_max: .nan
+    arm_gripper_mit_v_max: .nan
+    arm_gripper_mit_kp_max: .nan
+    arm_gripper_mit_kd_max: .nan
+    arm_gripper_mit_t_max: .nan
+    arm_gripper_mit_vel: .nan
+    arm_gripper_mit_kp: .nan
+    arm_gripper_mit_kd: .nan
+    arm_gripper_mit_torque: .nan
+    arm_image_pitch_mit_p_max: .nan
+    arm_image_pitch_mit_v_max: .nan
+    arm_image_pitch_mit_kp_max: .nan
+    arm_image_pitch_mit_kd_max: .nan
+    arm_image_pitch_mit_t_max: .nan
+    arm_image_pitch_mit_vel: .nan
+    arm_image_pitch_mit_kp: .nan
+    arm_image_pitch_mit_kd: .nan
+    arm_image_pitch_mit_torque: .nan
+    dummy_arm_enable: true
+    dummy_arm_targets: [1.5, 0.0, 0.0, 0.0, 0.0, 0.0]
+    dummy_gripper_target: 0.0
+    dummy_image_pitch_target: 0.0
+    gripper_zero_point: 6264
+    image_pitch_zero_point: 47534
+    joint6_zero_point: 0
+    joint5_zero_point: 37436
+    joint4_zero_point: 28029
+    joint3_zero_point: 28134
+    joint2_zero_point: 61315
+    joint1_zero_point: 11371
+    steering_lf_zero_point: 1343
+    steering_lb_zero_point: 4096
+    steering_rb_zero_point: 0
+    steering_rf_zero_point: 4096
+    leg_lf_ecd_zero_point: 223679
+    leg_lb_ecd_zero_point: 153149
+    leg_rb_ecd_zero_point: 222758
+    leg_rf_ecd_zero_point: 123271
+    big_yaw_zero_point: 30133
+    dummy_joystick_left: [0.0, 0.0]
+    dummy_joystick_right: [0.0, 0.0]
+    dummy_mouse_velocity: [0.0, 0.0]
+    dummy_switch_left: 2
+    dummy_switch_right: 2
+    dummy_mouse_buttons: 0
+    dummy_keyboard_mask: 0
+    dummy_yaw_imu_angle: 0.0
+    dummy_yaw_imu_velocity: 0.0
+    dummy_arm_joint1_theta: 0.0
+    dummy_arm_mode: 11
+    dummy_arm_custom_big_yaw: 0.0
+    dummy_chassis_big_yaw_angle: 0.0
+    dummy_right_steering_angles: [0.0, 0.0]
+    dummy_right_steering_velocities: [0.0, 0.0]
+    dummy_right_wheel_velocities: [0.0, 0.0]
+    dummy_right_leg_angles: [0.0, 0.0]
+
+chassis_controller:
+  ros__parameters: {}
+
+steering_wheel_controller:
+  ros__parameters:
+    mess: 45.0
+    moment_of_inertia: 8.0
+    vehicle_radius: 0.28
+    wheel_radius: 0.11
+    friction_coefficient: 0.8
+    k1: 0.15
+    k2: 0.02
+    no_load_power: 15.0
+
+leg_controller:
+  ros__parameters:
+    forward_x_position_in_FourWheel: 120.0
+    forward_x_position_in_SixWheel: 110.0
+    backward_x_position_in_SixWheel: 110.0
+
+value_broadcaster:
+  ros__parameters:
+    forward_list:
+      - "/steering/steering/lf/angle"
+      - "/steering/steering/lb/angle"
+      - "/steering/wheel/lf/velocity"
+      - "/steering/wheel/lb/velocity"
+      - "/steering/power_meter/power"
+      - "/leg/encoder/lf/angle"
+      - "/leg/encoder/lb/angle"
+      - "/leg/joint/lf/control_theta_error"
+      - "/leg/joint/lb/control_theta_error"
