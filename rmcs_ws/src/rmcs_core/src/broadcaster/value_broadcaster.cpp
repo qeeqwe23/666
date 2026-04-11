@@ -1,8 +1,17 @@
+#include <bit>
+
+#include <eigen3/Eigen/Dense>
 #include <rclcpp/node.hpp>
 #include <rclcpp/parameter_event_handler.hpp>
 #include <rmcs_executor/component.hpp>
+#include <rmcs_msgs/keyboard.hpp>
+#include <rmcs_msgs/mouse.hpp>
+#include <rmcs_msgs/switch.hpp>
+#include <std_msgs/msg/float32_multi_array.hpp>
 #include <std_msgs/msg/float64.hpp>
 #include <std_msgs/msg/header.hpp>
+#include <std_msgs/msg/u_int16.hpp>
+#include <std_msgs/msg/u_int8.hpp>
 
 namespace rmcs_core::broadcaster {
 
@@ -29,6 +38,24 @@ public:
                 forward_units_.emplace(
                     name,
                     std::make_unique<ForwardUnit<double, std_msgs::msg::Float64>>(this, name));
+            } else if (type == typeid(Eigen::Vector2d)) {
+                forward_units_.emplace(
+                    name,
+                    std::make_unique<
+                        ForwardUnit<Eigen::Vector2d, std_msgs::msg::Float32MultiArray>>(this, name));
+            } else if (type == typeid(rmcs_msgs::Switch)) {
+                forward_units_.emplace(
+                    name, std::make_unique<ForwardUnit<rmcs_msgs::Switch, std_msgs::msg::UInt8>>(
+                              this, name));
+            } else if (type == typeid(rmcs_msgs::Mouse)) {
+                forward_units_.emplace(
+                    name, std::make_unique<ForwardUnit<rmcs_msgs::Mouse, std_msgs::msg::UInt8>>(
+                              this, name));
+            } else if (type == typeid(rmcs_msgs::Keyboard)) {
+                forward_units_.emplace(
+                    name,
+                    std::make_unique<ForwardUnit<rmcs_msgs::Keyboard, std_msgs::msg::UInt16>>(
+                        this, name));
             }
         }
         std::vector<std::string> forward_list;
@@ -99,13 +126,31 @@ private:
                 return;
 
             RosT msg;
-            msg.data = *input_;
+            fill_msg(msg, *input_);
             publisher_->publish(msg);
         }
 
         void deactivate() override { publisher_ = nullptr; }
 
     private:
+        static void fill_msg(std_msgs::msg::Float64& msg, const double& value) { msg.data = value; }
+
+        static void fill_msg(std_msgs::msg::Float32MultiArray& msg, const Eigen::Vector2d& value) {
+            msg.data = {static_cast<float>(value.x()), static_cast<float>(value.y())};
+        }
+
+        static void fill_msg(std_msgs::msg::UInt8& msg, const rmcs_msgs::Switch& value) {
+            msg.data = static_cast<uint8_t>(value);
+        }
+
+        static void fill_msg(std_msgs::msg::UInt8& msg, const rmcs_msgs::Mouse& value) {
+            msg.data = std::bit_cast<uint8_t>(value);
+        }
+
+        static void fill_msg(std_msgs::msg::UInt16& msg, const rmcs_msgs::Keyboard& value) {
+            msg.data = std::bit_cast<uint16_t>(value);
+        }
+
         std::string name_;
         InputInterface<StdT> input_;
         rclcpp::Publisher<RosT>::SharedPtr publisher_;

@@ -19,6 +19,17 @@ env MAKEFLAGS=-j3 CMAKE_BUILD_PARALLEL_LEVEL=3 \
 colcon build --merge-install --packages-select rmcs_core \
 --parallel-workers 1
 
+source /opt/ros/jazzy/setup.zsh                                         ubuntu@1
+source /workspaces/RMCS/rmcs_ws/install/setup.zsh
+python3 /workspaces/RMCS/.script/mit_param_gui.py
+
+cd /workspaces/RMCS
+source /opt/ros/jazzy/setup.zsh
+source /workspaces/RMCS/rmcs_ws/install/setup.zsh
+python3 .script/remote_monitor_gui.py
+
+
+
 ## Dependency
 使用脚本，一键配置开发需要的软件包和插件
 ```bash

@@ -114,6 +114,14 @@ value_broadcaster:
       - "/arm/image_pitch/motor/velocity"
       - "/arm/image_pitch/motor/torque"
       - "/arm/joint_2/encoder/angle"
+      - "/remote/switch/left"
+      - "/remote/switch/right"
+      - "/remote/rotary_knob_switch"
+      - "/remote/joystick/left"
+      - "/remote/joystick/right"
+      - "/remote/mouse/velocity"
+      - "/remote/mouse"
+      - "/remote/keyboard"
 
 arm_solver:
   ros__parameters:
@@ -124,7 +132,7 @@ arm_solver:
 
 arm_controller:
   ros__parameters:
-    allow_without_remote: true
+    allow_without_remote: false
     required_feedback_joint_indices: [1]
     auto_walk_joint_target: [0.0, 1.23, -1.36, 0.0, 0.63, 0.0]
     image_pitch_qmin: -0.7

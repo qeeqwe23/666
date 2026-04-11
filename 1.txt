@@ -1,0 +1,110 @@
+在连上遥控器后，ArmController 走的是“先解锁，再按拨杆模式切换”的逻辑，主代码在 arm_controller.cpp。
+
+启动和解锁
+
+先看初始化逻辑，在 arm_controller.cpp (line 127) 附近：
+
+现在 allow_without_remote=false，所以不会走无遥控兼容分支
+上电后，控制器先 reset()
+只有当 左拨杆=DOWN 且 右拨杆=DOWN 时，才算完成初始检查
+在这之前，/arm/enable_flag 会保持 false
+完成初始化后：
+
+如果再次出现 左=DOWN 且 右=DOWN，或者 左拨杆=UNKNOWN
+控制器会再次 reset()，机械臂失能
+也就是说，双 DOWN 既是上电初始化动作，也是“安全复位位”。
+
+模式切换
+
+核心模式判断在 arm_controller.cpp (line 182)：
+
+左=UP, 右=UP
+进入 DT7_Control_Position
+左=UP, 右=MIDDLE
+进入 DT7_Control_Orientation
+左=DOWN, 右=UP
+进入“功能模式区”，主要靠键盘触发自动动作
+其他组合
+ArmMode::None
+手动控制
+
+DT7_Control_Position
+代码在 arm_controller.cpp (line 456)
+控制的是前 3 个关节目标角：
+
+左摇杆 x 控 joint_3
+右摇杆 x 控 joint_2
+左摇杆 y 控 joint_1
+每次按增量改目标角，并且会 clamp 到关节上下限。
+
+DT7_Control_Orientation
+代码在 arm_controller.cpp (line 440)
+控制的是后 3 个关节目标角：
+
+左摇杆 y 控 joint_6
+左摇杆 x 控 joint_5
+右摇杆 y 控 joint_4
+同样是增量控制 + 角度限幅。
+
+夹爪和图传俯仰
+
+这两个几乎独立于主模式。
+
+夹爪
+代码在 arm_controller.cpp (line 473)
+旋钮开关 UP -> GripperMode::Open
+旋钮开关 DOWN -> GripperMode::Close
+然后直接把夹爪目标角打到开/关预设值。
+
+图传俯仰
+代码在 arm_controller.cpp (line 490)
+在 左=DOWN, 右=UP 的功能模式区里
+鼠标左键单击：image_pitch_theta1_offset_ += 0.05
+鼠标右键单击：image_pitch_theta1_offset_ -= 0.05
+最后图传俯仰目标角是：
+
+joint_2 当前角度 + offset
+再限制到 image_pitch_qmin/qmax
+自动模式
+
+当 左=DOWN, 右=UP 时，键盘会触发自动动作，见 arm_controller.cpp (line 193)：
+
+g -> Auto_Walk
+shift + g -> Auto_Down_Stairs
+b -> Auto_Up_Two_Stairs
+shift + b -> Auto_Up_One_Stairs
+shift + f -> Auto_Storage_LB
+ctrl + f -> Auto_Storage_RB
+s -> Auto_Spin
+r -> Custome
+其中当前 update() 里明确执行的主要有：
+
+DT7_Control_Position
+DT7_Control_Orientation
+Custome
+Auto_Walk
+其他自动模式更多是切换了模式值，后续是否完整执行，还要结合 MoveIt 规划线程那部分一起看。
+
+reset 做了什么
+
+reset() 在 arm_controller.cpp (line 498)：
+
+is_arm_enable = false
+目标角直接锁到当前反馈角
+清空夹爪误差
+图传俯仰目标置 NAN
+图传 offset 清零
+模式清成 None
+滤波器状态清掉
+所以从手感上说，reset() 就是“停住当前姿态，退出控制”。
+
+一句话总结
+
+现在真实遥控接管后的操作方式是：
+
+先把双拨杆打到 DOWN/DOWN 完成初始化
+UP/UP 控前 3 轴位置
+UP/MIDDLE 控后 3 轴姿态
+DOWN/UP 进入功能键模式区，触发自动动作和图传俯仰
+旋钮控制夹爪开合
+回到 DOWN/DOWN 会复位并失能
