@@ -34,7 +34,7 @@ public:
         register_output("yaw_imu_angle", yaw_imu_angle_, 0.0);
         register_output("yaw_imu_velocity", yaw_imu_velocity_, 0.0);
 
-        register_output("/arm/joint_1/theta", arm_joint1_theta_, 0.0);
+        register_output("/left_arm/joint_1/theta", arm_joint1_theta_, 0.0);
         register_output("/arm/mode", arm_mode_, rmcs_msgs::ArmMode::None);
         register_output("/arm/custom_big_yaw", arm_custom_big_yaw_, 0.0);
         register_output("/chassis/big_yaw/angle", chassis_big_yaw_angle_, 0.0);

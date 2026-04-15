@@ -41,7 +41,7 @@ public:
         register_input("/remote/keyboard", keyboard_);
 
         register_input("yaw_imu_angle", yaw_imu_angle_);
-        register_input("/arm/joint_1/theta", joint1_theta_);
+        register_input("/left_arm/joint_1/theta", joint1_theta_);
         register_input("/arm/mode", arm_mode_);
         register_input("/arm/custom_big_yaw", custom_big_yaw_);
 

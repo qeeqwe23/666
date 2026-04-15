@@ -95,11 +95,11 @@ private:
             const auto wheel_ids = parent.get_parameter("wheel_dm_can_ids").as_integer_array();
             for (std::size_t i = 0; i < wheel_can_ids_.size(); ++i) {
                 wheel_can_ids_[i] = i < wheel_ids.size() ? static_cast<uint32_t>(wheel_ids[i]) : 0U;
-                RCLCPP_INFO(
-                    logger_,
-                    "wheel_%zu configured with can_id=%u",
-                    i + 1,
-                    wheel_can_ids_[i]);
+                // RCLCPP_INFO(
+                //     logger_,
+                //     "wheel_%zu configured with can_id=%u",
+                //     i + 1,
+                //     wheel_can_ids_[i]);
             }
 
             force_dm_enable_ = parent.get_parameter("wheel_force_dm_enable").as_bool();
@@ -244,11 +244,11 @@ private:
                     wheels[i].store_status(can_data);
                     if (!feedback_seen_[i]) {
                         feedback_seen_[i] = true;
-                        RCLCPP_INFO(
-                            logger_,
-                            "wheel_%zu received first CAN feedback on can1 (can_id=%u)",
-                            i + 1,
-                            can_id);
+                        // RCLCPP_INFO(
+                        //     logger_,
+                        //     "wheel_%zu received first CAN feedback on can1 (can_id=%u)",
+                        //     i + 1,
+                        //     can_id);
                     }
                     return;
                 }
@@ -265,11 +265,11 @@ private:
                     wheels[i].store_status(can_data);
                     if (!feedback_seen_[i]) {
                         feedback_seen_[i] = true;
-                        RCLCPP_INFO(
-                            logger_,
-                            "wheel_%zu received first CAN feedback on can2 (can_id=%u)",
-                            i + 1,
-                            can_id);
+                        // RCLCPP_INFO(
+                        //     logger_,
+                        //     "wheel_%zu received first CAN feedback on can2 (can_id=%u)",
+                        //     i + 1,
+                        //     can_id);
                     }
                     return;
                 }

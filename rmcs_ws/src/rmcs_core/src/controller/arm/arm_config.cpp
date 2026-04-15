@@ -23,13 +23,25 @@ public:
         : Node(
               get_component_name(),
               rclcpp::NodeOptions{}.automatically_declare_parameters_from_overrides(true))
-        , link{
-              Link(*this, "/arm/link_1"), Link(*this, "/arm/link_2"), Link(*this, "/arm/link_3"),
-              Link(*this, "/arm/link_4"), Link(*this, "/arm/link_5"), Link(*this, "/arm/link_6"),
+        , left_link{
+              Link(*this, "/left_arm/link_1"), Link(*this, "/left_arm/link_2"),
+              Link(*this, "/left_arm/link_3"), Link(*this, "/left_arm/link_4"),
+              Link(*this, "/left_arm/link_5"), Link(*this, "/left_arm/link_6"),
           }
-          ,joint{
-              Joint(*this, "/arm/joint_1"), Joint(*this, "/arm/joint_2"), Joint(*this, "/arm/joint_3"),
-              Joint(*this, "/arm/joint_4"), Joint(*this, "/arm/joint_5"), Joint(*this, "/arm/joint_6"),
+        , right_link{
+              Link(*this, "/right_arm/link_1"), Link(*this, "/right_arm/link_2"),
+              Link(*this, "/right_arm/link_3"), Link(*this, "/right_arm/link_4"),
+              Link(*this, "/right_arm/link_5"), Link(*this, "/right_arm/link_6"),
+          }
+          , left_joint{
+              Joint(*this, "/left_arm/joint_1"), Joint(*this, "/left_arm/joint_2"),
+              Joint(*this, "/left_arm/joint_3"), Joint(*this, "/left_arm/joint_4"),
+              Joint(*this, "/left_arm/joint_5"), Joint(*this, "/left_arm/joint_6"),
+          }
+          , right_joint{
+              Joint(*this, "/right_arm/joint_1"), Joint(*this, "/right_arm/joint_2"),
+              Joint(*this, "/right_arm/joint_3"), Joint(*this, "/right_arm/joint_4"),
+              Joint(*this, "/right_arm/joint_5"), Joint(*this, "/right_arm/joint_6"),
           } {
         arm_urdf_sub = this->create_subscription<std_msgs::msg::String>(
             "/robot_description", rclcpp::QoS(1).transient_local().reliable(),
@@ -39,13 +51,19 @@ public:
 
         for (std::size_t i = 0; i < num_axis; ++i) {
             register_input(
-                "/arm/joint_" + std::to_string(i + 1) + "/motor/angle", joint_motor_angle[i]);
+                "/left_arm/joint_" + std::to_string(i + 1) + "/motor/angle", joint_motor_angle[i]);
             register_input(
-                "/arm/joint_" + std::to_string(i + 1) + "/motor/velocity", joint_motor_velocity[i]);
+                "/left_arm/joint_" + std::to_string(i + 1) + "/motor/velocity", joint_motor_velocity[i]);
             register_input(
-                "/arm/joint_" + std::to_string(i + 1) + "/motor/torque", joint_motor_torque[i]);
+                "/left_arm/joint_" + std::to_string(i + 1) + "/motor/torque", joint_motor_torque[i]);
+            register_input(
+                "/right_arm/joint_" + std::to_string(i + 1) + "/motor/angle", right_joint_motor_angle[i]);
+            register_input(
+                "/right_arm/joint_" + std::to_string(i + 1) + "/motor/velocity", right_joint_motor_velocity[i]);
+            register_input(
+                "/right_arm/joint_" + std::to_string(i + 1) + "/motor/torque", right_joint_motor_torque[i]);
         }
-        register_input("/arm/joint_2/encoder/angle", joint_encode_angle);
+        register_input("/left_arm/joint_2/encoder/angle", joint_encode_angle);
         register_output("urdf_loaded", is_load, false);
     };
 
@@ -53,7 +71,9 @@ public:
         std::lock_guard<std::mutex> lock(data_mutex_);
         for (std::size_t i = 0; i < num_axis; ++i) {
             const double angle = (i == 1) ? *joint_encode_angle : *joint_motor_angle[i];
-            joint[i].update(angle, *joint_motor_velocity[i], *joint_motor_torque[i]);
+            left_joint[i].update(angle, *joint_motor_velocity[i], *joint_motor_torque[i]);
+            right_joint[i].update(
+                *right_joint_motor_angle[i], *right_joint_motor_velocity[i], *right_joint_motor_torque[i]);
         }
 
         auto finite_or_last = [this](std::size_t index, double value) {
@@ -66,31 +86,43 @@ public:
         sensor_msgs::msg::JointState msg;
         msg.header.stamp    = this->now();
         msg.header.frame_id = "base_link";
-        msg.name            = {"joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6"};
+        msg.name            = {"left_joint_1", "left_joint_2", "left_joint_3",
+                               "left_joint_4", "left_joint_5", "left_joint_6",
+                               "right_joint_1", "right_joint_2", "right_joint_3",
+                               "right_joint_4", "right_joint_5", "right_joint_6"};
         msg.position        = {
             finite_or_last(0, *joint_motor_angle[0]),
             finite_or_last(1, *joint_encode_angle),
             finite_or_last(2, *joint_motor_angle[2]),
             finite_or_last(3, *joint_motor_angle[3]),
             finite_or_last(4, *joint_motor_angle[4]),
-            finite_or_last(5, *joint_motor_angle[5])};
+            finite_or_last(5, *joint_motor_angle[5]),
+            finite_or_last(6, *right_joint_motor_angle[0]),
+            finite_or_last(7, *right_joint_motor_angle[1]),
+            finite_or_last(8, *right_joint_motor_angle[2]),
+            finite_or_last(9, *right_joint_motor_angle[3]),
+            finite_or_last(10, *right_joint_motor_angle[4]),
+            finite_or_last(11, *right_joint_motor_angle[5])};
         joint_states_pub->publish(msg);
     }
 
 private:
     static constexpr std::size_t num_axis = 6;
     rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr joint_states_pub;
-    std::array<double, num_axis> published_joint_positions_{};
+    std::array<double, num_axis * 2> published_joint_positions_{};
 
     void modify_link_length(const urdf::Model& model) {
-        link[0].load_length(model.getJoint("joint_2")->parent_to_joint_origin_transform.position.z);
-        link[1].load_length(model.getJoint("joint_3")->parent_to_joint_origin_transform.position.y);
-        link[2].load_length(model.getJoint("joint_4")->parent_to_joint_origin_transform.position.x);
-        link[3].load_length(
+        left_link[0].load_length(model.getJoint("joint_2")->parent_to_joint_origin_transform.position.z);
+        left_link[1].load_length(model.getJoint("joint_3")->parent_to_joint_origin_transform.position.y);
+        left_link[2].load_length(model.getJoint("joint_4")->parent_to_joint_origin_transform.position.x);
+        left_link[3].load_length(
             model.getJoint("joint_4")->parent_to_joint_origin_transform.position.y
             + model.getJoint("joint_5")->parent_to_joint_origin_transform.position.z);
-        link[4].load_length(0.0);
-        link[5].load_length(model.getJoint("joint_6")->parent_to_joint_origin_transform.position.y);
+        left_link[4].load_length(0.0);
+        left_link[5].load_length(model.getJoint("joint_6")->parent_to_joint_origin_transform.position.y);
+        for (std::size_t i = 0; i < num_axis; ++i) {
+            right_link[i].load_length(left_link[i].get_length());
+        }
     }
 
     class Link {
@@ -206,7 +238,8 @@ private:
             Eigen::Matrix3d inertia;
             inertia << I->ixx, I->ixy, I->ixz, I->ixy, I->iyy, I->iyz, I->ixz, I->iyz, I->izz;
 
-            link[i].load_parameter(mass, com, inertia);
+            left_link[i].load_parameter(mass, com, inertia);
+            right_link[i].load_parameter(mass, com, inertia);
 
             const std::string joint_name = "joint_" + std::to_string(i + 1);
             auto joint_urdf              = model.getJoint(joint_name);
@@ -221,7 +254,10 @@ private:
             const auto& jp = joint_urdf->parent_to_joint_origin_transform.position;
             const Eigen::Vector3d joint_pos(jp.x, jp.y, jp.z);
 
-            joint[i].load_parameter(
+            left_joint[i].load_parameter(
+                joint_urdf->limits->upper, joint_urdf->limits->lower, joint_urdf->limits->velocity,
+                joint_urdf->limits->effort, joint_pos, joint_urdf->dynamics->friction);
+            right_joint[i].load_parameter(
                 joint_urdf->limits->upper, joint_urdf->limits->lower, joint_urdf->limits->velocity,
                 joint_urdf->limits->effort, joint_pos, joint_urdf->dynamics->friction);
         }
@@ -232,8 +268,10 @@ private:
     };
 
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr arm_urdf_sub;
-    std::array<Link, num_axis> link;
-    std::array<Joint, num_axis> joint;
+    std::array<Link, num_axis> left_link;
+    std::array<Link, num_axis> right_link;
+    std::array<Joint, num_axis> left_joint;
+    std::array<Joint, num_axis> right_joint;
 
     OutputInterface<bool> is_load;
     std::mutex data_mutex_;
@@ -241,6 +279,9 @@ private:
     std::array<InputInterface<double>, num_axis> joint_motor_angle;
     std::array<InputInterface<double>, num_axis> joint_motor_velocity;
     std::array<InputInterface<double>, num_axis> joint_motor_torque;
+    std::array<InputInterface<double>, num_axis> right_joint_motor_angle;
+    std::array<InputInterface<double>, num_axis> right_joint_motor_velocity;
+    std::array<InputInterface<double>, num_axis> right_joint_motor_torque;
     InputInterface<double> joint_encode_angle;
 };
 } // namespace rmcs_core::controller::arm

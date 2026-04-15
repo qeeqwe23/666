@@ -28,6 +28,12 @@ source /opt/ros/jazzy/setup.zsh
 source /workspaces/RMCS/rmcs_ws/install/setup.zsh
 python3 .script/remote_monitor_gui.py
 
+cd /workspaces/RMCS
+source /opt/ros/jazzy/setup.zsh
+source /workspaces/RMCS/rmcs_ws/install/setup.zsh
+python3 .script/vt13_monitor_gui.py
+
+
 
 
 ## Dependency

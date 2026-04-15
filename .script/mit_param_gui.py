@@ -36,6 +36,24 @@ PARAMS = [
     "arm_joint_mit_kps",
     "arm_joint_mit_kds",
     "arm_joint_mit_torques",
+    "left_arm_joint_mit_p_maxs",
+    "left_arm_joint_mit_v_maxs",
+    "left_arm_joint_mit_kp_maxs",
+    "left_arm_joint_mit_kd_maxs",
+    "left_arm_joint_mit_t_maxs",
+    "left_arm_joint_mit_vels",
+    "left_arm_joint_mit_kps",
+    "left_arm_joint_mit_kds",
+    "left_arm_joint_mit_torques",
+    "right_arm_joint_mit_p_maxs",
+    "right_arm_joint_mit_v_maxs",
+    "right_arm_joint_mit_kp_maxs",
+    "right_arm_joint_mit_kd_maxs",
+    "right_arm_joint_mit_t_maxs",
+    "right_arm_joint_mit_vels",
+    "right_arm_joint_mit_kps",
+    "right_arm_joint_mit_kds",
+    "right_arm_joint_mit_torques",
     # End-effector overrides
     "arm_gripper_mit_p_max",
     "arm_gripper_mit_v_max",
@@ -46,6 +64,24 @@ PARAMS = [
     "arm_gripper_mit_kp",
     "arm_gripper_mit_kd",
     "arm_gripper_mit_torque",
+    "left_arm_gripper_mit_p_max",
+    "left_arm_gripper_mit_v_max",
+    "left_arm_gripper_mit_kp_max",
+    "left_arm_gripper_mit_kd_max",
+    "left_arm_gripper_mit_t_max",
+    "left_arm_gripper_mit_vel",
+    "left_arm_gripper_mit_kp",
+    "left_arm_gripper_mit_kd",
+    "left_arm_gripper_mit_torque",
+    "right_arm_gripper_mit_p_max",
+    "right_arm_gripper_mit_v_max",
+    "right_arm_gripper_mit_kp_max",
+    "right_arm_gripper_mit_kd_max",
+    "right_arm_gripper_mit_t_max",
+    "right_arm_gripper_mit_vel",
+    "right_arm_gripper_mit_kp",
+    "right_arm_gripper_mit_kd",
+    "right_arm_gripper_mit_torque",
     "arm_image_pitch_mit_p_max",
     "arm_image_pitch_mit_v_max",
     "arm_image_pitch_mit_kp_max",
@@ -55,6 +91,24 @@ PARAMS = [
     "arm_image_pitch_mit_kp",
     "arm_image_pitch_mit_kd",
     "arm_image_pitch_mit_torque",
+    "left_image_pitch_mit_p_max",
+    "left_image_pitch_mit_v_max",
+    "left_image_pitch_mit_kp_max",
+    "left_image_pitch_mit_kd_max",
+    "left_image_pitch_mit_t_max",
+    "left_image_pitch_mit_vel",
+    "left_image_pitch_mit_kp",
+    "left_image_pitch_mit_kd",
+    "left_image_pitch_mit_torque",
+    "right_image_pitch_mit_p_max",
+    "right_image_pitch_mit_v_max",
+    "right_image_pitch_mit_kp_max",
+    "right_image_pitch_mit_kd_max",
+    "right_image_pitch_mit_t_max",
+    "right_image_pitch_mit_vel",
+    "right_image_pitch_mit_kp",
+    "right_image_pitch_mit_kd",
+    "right_image_pitch_mit_torque",
 ]
 
 GLOBAL_PARAMS = [
@@ -94,44 +148,117 @@ JOINT_SINGLE_PARAMS = [
 ]
 
 JOINT_SINGLE_TO_ARRAY = {
-    "joint_mit_p_max": "arm_joint_mit_p_maxs",
-    "joint_mit_v_max": "arm_joint_mit_v_maxs",
-    "joint_mit_kp_max": "arm_joint_mit_kp_maxs",
-    "joint_mit_kd_max": "arm_joint_mit_kd_maxs",
-    "joint_mit_t_max": "arm_joint_mit_t_maxs",
-    "joint_mit_vel": "arm_joint_mit_vels",
-    "joint_mit_kp": "arm_joint_mit_kps",
-    "joint_mit_kd": "arm_joint_mit_kds",
-    "joint_mit_torque": "arm_joint_mit_torques",
+    "joint_mit_p_max": {
+        "left": "left_arm_joint_mit_p_maxs",
+        "right": "right_arm_joint_mit_p_maxs",
+        "legacy": "arm_joint_mit_p_maxs",
+    },
+    "joint_mit_v_max": {
+        "left": "left_arm_joint_mit_v_maxs",
+        "right": "right_arm_joint_mit_v_maxs",
+        "legacy": "arm_joint_mit_v_maxs",
+    },
+    "joint_mit_kp_max": {
+        "left": "left_arm_joint_mit_kp_maxs",
+        "right": "right_arm_joint_mit_kp_maxs",
+        "legacy": "arm_joint_mit_kp_maxs",
+    },
+    "joint_mit_kd_max": {
+        "left": "left_arm_joint_mit_kd_maxs",
+        "right": "right_arm_joint_mit_kd_maxs",
+        "legacy": "arm_joint_mit_kd_maxs",
+    },
+    "joint_mit_t_max": {
+        "left": "left_arm_joint_mit_t_maxs",
+        "right": "right_arm_joint_mit_t_maxs",
+        "legacy": "arm_joint_mit_t_maxs",
+    },
+    "joint_mit_vel": {
+        "left": "left_arm_joint_mit_vels",
+        "right": "right_arm_joint_mit_vels",
+        "legacy": "arm_joint_mit_vels",
+    },
+    "joint_mit_kp": {
+        "left": "left_arm_joint_mit_kps",
+        "right": "right_arm_joint_mit_kps",
+        "legacy": "arm_joint_mit_kps",
+    },
+    "joint_mit_kd": {
+        "left": "left_arm_joint_mit_kds",
+        "right": "right_arm_joint_mit_kds",
+        "legacy": "arm_joint_mit_kds",
+    },
+    "joint_mit_torque": {
+        "left": "left_arm_joint_mit_torques",
+        "right": "right_arm_joint_mit_torques",
+        "legacy": "arm_joint_mit_torques",
+    },
 }
 
 GRIPPER_PARAMS = [
-    "arm_gripper_mit_p_max",
-    "arm_gripper_mit_v_max",
-    "arm_gripper_mit_kp_max",
-    "arm_gripper_mit_kd_max",
-    "arm_gripper_mit_t_max",
-    "arm_gripper_mit_vel",
-    "arm_gripper_mit_kp",
-    "arm_gripper_mit_kd",
-    "arm_gripper_mit_torque",
+    "gripper_mit_p_max",
+    "gripper_mit_v_max",
+    "gripper_mit_kp_max",
+    "gripper_mit_kd_max",
+    "gripper_mit_t_max",
+    "gripper_mit_vel",
+    "gripper_mit_kp",
+    "gripper_mit_kd",
+    "gripper_mit_torque",
 ]
 
 IMAGE_PITCH_PARAMS = [
-    "arm_image_pitch_mit_p_max",
-    "arm_image_pitch_mit_v_max",
-    "arm_image_pitch_mit_kp_max",
-    "arm_image_pitch_mit_kd_max",
-    "arm_image_pitch_mit_t_max",
-    "arm_image_pitch_mit_vel",
-    "arm_image_pitch_mit_kp",
-    "arm_image_pitch_mit_kd",
-    "arm_image_pitch_mit_torque",
+    "image_pitch_mit_p_max",
+    "image_pitch_mit_v_max",
+    "image_pitch_mit_kp_max",
+    "image_pitch_mit_kd_max",
+    "image_pitch_mit_t_max",
+    "image_pitch_mit_vel",
+    "image_pitch_mit_kp",
+    "image_pitch_mit_kd",
+    "image_pitch_mit_torque",
 ]
 
-DISPLAY_PARAMS = PARAMS + JOINT_SINGLE_PARAMS
+DISPLAY_PARAMS = PARAMS + JOINT_SINGLE_PARAMS + GRIPPER_PARAMS + IMAGE_PITCH_PARAMS
 
-DISPLAY_PARAMS = PARAMS + JOINT_SINGLE_PARAMS
+PARAM_SCOPE_VALUES = [
+    "global",
+    "left_joint_1",
+    "left_joint_2",
+    "left_joint_3",
+    "left_joint_4",
+    "left_joint_5",
+    "left_joint_6",
+    "right_joint_1",
+    "right_joint_2",
+    "right_joint_3",
+    "right_joint_4",
+    "right_joint_5",
+    "right_joint_6",
+    "left_gripper",
+    "right_gripper",
+    "left_image_pitch",
+    "right_image_pitch",
+]
+
+CURVE_MOTOR_VALUES = [
+    "left_joint_1",
+    "left_joint_2",
+    "left_joint_3",
+    "left_joint_4",
+    "left_joint_5",
+    "left_joint_6",
+    "right_joint_1",
+    "right_joint_2",
+    "right_joint_3",
+    "right_joint_4",
+    "right_joint_5",
+    "right_joint_6",
+    "left_gripper",
+    "right_gripper",
+    "left_image_pitch",
+    "right_image_pitch",
+]
 
 
 class CurveTopicBridge(Node):
@@ -141,10 +268,24 @@ class CurveTopicBridge(Node):
         self.latest = {"angle": None, "velocity": None, "torque": None}
         self.current_joint = None
         self.subs = []
-        self.set_joint("joint_1")
+        self.set_joint("left_joint_1")
 
     def _topic_for(self, joint: str, key: str) -> str:
-        return f"/arm/{joint}/motor/{key}"
+        if joint.startswith("left_joint_"):
+            suffix = joint.removeprefix("left_")
+            return f"/left_arm/{suffix}/motor/{key}"
+        if joint.startswith("right_joint_"):
+            suffix = joint.removeprefix("right_")
+            return f"/right_arm/{suffix}/motor/{key}"
+        if joint == "left_gripper":
+            return f"/left_arm/gripper/motor/{key}"
+        if joint == "right_gripper":
+            return f"/right_arm/gripper/motor/{key}"
+        if joint == "left_image_pitch":
+            return f"/left_image_pitch/motor/{key}"
+        if joint == "right_image_pitch":
+            return f"/right_image_pitch/motor/{key}"
+        return f"/left_arm/joint_1/motor/{key}"
 
     def set_joint(self, joint: str) -> None:
         if joint == self.current_joint:
@@ -285,7 +426,7 @@ class MitParamGui:
         self.refresh_running = False
         self.cmd_lock = threading.Lock()
         self.curve_running = False
-        self.curve_joint_var = tk.StringVar(value="joint_1")
+        self.curve_joint_var = tk.StringVar(value="left_joint_1")
         self.curve_auto_var = tk.BooleanVar(value=True)
         self.curve_refresh_ms_var = tk.StringVar(value="300")
         self.curve_window_sec_var = tk.StringVar(value="12")
@@ -323,17 +464,7 @@ class MitParamGui:
             textvariable=self.param_scope_var,
             state="readonly",
             width=12,
-            values=[
-                "global",
-                "joint_1",
-                "joint_2",
-                "joint_3",
-                "joint_4",
-                "joint_5",
-                "joint_6",
-                "gripper",
-                "image_pitch",
-            ],
+            values=PARAM_SCOPE_VALUES,
         ).grid(row=0, column=3, sticky="w", padx=(4, 6))
         tk.Button(top, text="Refresh All", command=self.refresh_all_async, width=12).grid(
             row=0, column=4, padx=6
@@ -422,16 +553,7 @@ class MitParamGui:
             textvariable=self.curve_joint_var,
             state="readonly",
             width=18,
-            values=[
-                "joint_1",
-                "joint_2",
-                "joint_3",
-                "joint_4",
-                "joint_5",
-                "joint_6",
-                "gripper",
-                "image_pitch",
-            ],
+            values=CURVE_MOTOR_VALUES,
         )
         joint_menu.grid(row=0, column=1, sticky="w", padx=(4, 8))
 
@@ -561,13 +683,48 @@ class MitParamGui:
 
     def _joint_index(self):
         scope = self.param_scope_var.get().strip()
-        if not scope.startswith("joint_"):
+        if scope.startswith("left_joint_"):
+            joint_name = scope.removeprefix("left_")
+        elif scope.startswith("right_joint_"):
+            joint_name = scope.removeprefix("right_")
+        else:
             return None
         try:
-            idx = int(scope.split("_", 1)[1]) - 1
+            idx = int(joint_name.split("_", 1)[1]) - 1
         except Exception:
             return None
         return idx if 0 <= idx <= 5 else None
+
+    def _joint_side(self):
+        scope = self.param_scope_var.get().strip()
+        if scope.startswith("left_joint_"):
+            return "left"
+        if scope.startswith("right_joint_"):
+            return "right"
+        return None
+
+    def _resolve_joint_backend(self, name: str):
+        side = self._joint_side()
+        mapping = JOINT_SINGLE_TO_ARRAY.get(name)
+        if mapping is None or side is None:
+            return None
+        return mapping.get(side) or mapping.get("legacy")
+
+    def _resolve_gripper_backend(self, name: str):
+        scope = self.param_scope_var.get().strip()
+        if scope == "left_gripper":
+            return f"left_arm_{name}"
+        if scope == "right_gripper":
+            return f"right_arm_{name}"
+        return f"arm_{name}"
+
+    def _resolve_image_pitch_backend(self, name: str):
+        scope = self.param_scope_var.get().strip()
+        if scope == "left_image_pitch":
+            return f"left_{name}"
+        if scope == "right_image_pitch":
+            return f"right_{name}"
+        return f"arm_{name}"
 
     def get_one(self, name: str) -> None:
         node = self.node_var.get().strip()
@@ -584,7 +741,7 @@ class MitParamGui:
     def _get_param_best_effort(self, node: str, name: str):
         joint_idx = self._joint_index()
         if joint_idx is not None and name in JOINT_SINGLE_TO_ARRAY:
-            backend = JOINT_SINGLE_TO_ARRAY[name]
+            backend = self._resolve_joint_backend(name)
             cached = self.param_cache.get(backend, None)
             if isinstance(cached, list) and joint_idx < len(cached):
                 return cached[joint_idx], "cache", None
@@ -596,6 +753,26 @@ class MitParamGui:
                 return None, None, f"invalid array value for {backend}"
             self.param_cache[backend] = arr
             return arr[joint_idx], "cli", None
+        if name in GRIPPER_PARAMS:
+            backend = self._resolve_gripper_backend(name)
+            cached = self.param_cache.get(backend, None)
+            if cached is not None:
+                return cached, "cache", None
+            cli_value, cli_err = self._get_param_cli(node, backend)
+            if cli_err is None:
+                self.param_cache[backend] = cli_value
+                return cli_value, "cli", None
+            return None, None, cli_err
+        if name in IMAGE_PITCH_PARAMS:
+            backend = self._resolve_image_pitch_backend(name)
+            cached = self.param_cache.get(backend, None)
+            if cached is not None:
+                return cached, "cache", None
+            cli_value, cli_err = self._get_param_cli(node, backend)
+            if cli_err is None:
+                self.param_cache[backend] = cli_value
+                return cli_value, "cli", None
+            return None, None, cli_err
 
         # Use CLI only to avoid rclpy executor re-entrancy conflicts in GUI threads.
         if name in self.param_cache:
@@ -639,7 +816,7 @@ class MitParamGui:
             return
         joint_idx = self._joint_index()
         if joint_idx is not None and name in JOINT_SINGLE_TO_ARRAY:
-            backend = JOINT_SINGLE_TO_ARRAY[name]
+            backend = self._resolve_joint_backend(name)
             current_raw, get_err = self._get_param_cli(node, backend)
             if get_err is not None:
                 self._set_status(f"Set failed: {get_err}", err=True)
@@ -657,6 +834,14 @@ class MitParamGui:
                 return
             self.param_cache[backend] = arr[:]
             ok_cli, err_cli = self._set_param_cli(node, backend, str(arr))
+        elif name in GRIPPER_PARAMS:
+            backend = self._resolve_gripper_backend(name)
+            ok_cli, err_cli = self._set_param_cli(node, backend, value)
+            self.param_cache[backend] = value
+        elif name in IMAGE_PITCH_PARAMS:
+            backend = self._resolve_image_pitch_backend(name)
+            ok_cli, err_cli = self._set_param_cli(node, backend, value)
+            self.param_cache[backend] = value
         else:
             ok_cli, err_cli = self._set_param_cli(node, name, value)
             self.param_cache[name] = value
@@ -733,11 +918,11 @@ class MitParamGui:
         scope = self.param_scope_var.get().strip()
         if scope == "global":
             return GLOBAL_PARAMS
-        if scope.startswith("joint_"):
+        if scope.startswith("left_joint_") or scope.startswith("right_joint_"):
             return JOINT_SINGLE_PARAMS
-        if scope == "gripper":
+        if scope in ("left_gripper", "right_gripper"):
             return GRIPPER_PARAMS
-        if scope == "image_pitch":
+        if scope in ("left_image_pitch", "right_image_pitch"):
             return IMAGE_PITCH_PARAMS
         return PARAMS
 
@@ -763,11 +948,19 @@ class MitParamGui:
 
     def _topic_for_key(self, key: str) -> str:
         joint = self.curve_joint_var.get().strip()
-        if joint.startswith("joint_"):
-            base = f"/arm/{joint}/motor"
-        else:
-            base = f"/arm/{joint}/motor"
-        return f"{base}/{key}"
+        if joint.startswith("left_joint_"):
+            return f"/left_arm/{joint.removeprefix('left_')}/motor/{key}"
+        if joint.startswith("right_joint_"):
+            return f"/right_arm/{joint.removeprefix('right_')}/motor/{key}"
+        if joint == "left_gripper":
+            return f"/left_arm/gripper/motor/{key}"
+        if joint == "right_gripper":
+            return f"/right_arm/gripper/motor/{key}"
+        if joint == "left_image_pitch":
+            return f"/left_image_pitch/motor/{key}"
+        if joint == "right_image_pitch":
+            return f"/right_image_pitch/motor/{key}"
+        return f"/left_arm/joint_1/motor/{key}"
 
     @staticmethod
     def _parse_float_from_echo(text: str):

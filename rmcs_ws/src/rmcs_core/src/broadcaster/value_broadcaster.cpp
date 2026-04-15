@@ -4,9 +4,11 @@
 #include <rclcpp/node.hpp>
 #include <rclcpp/parameter_event_handler.hpp>
 #include <rmcs_executor/component.hpp>
+#include <rmcs_msgs/VT13_switch.hpp>
 #include <rmcs_msgs/keyboard.hpp>
 #include <rmcs_msgs/mouse.hpp>
 #include <rmcs_msgs/switch.hpp>
+#include <std_msgs/msg/bool.hpp>
 #include <std_msgs/msg/float32_multi_array.hpp>
 #include <std_msgs/msg/float64.hpp>
 #include <std_msgs/msg/header.hpp>
@@ -47,6 +49,11 @@ public:
                 forward_units_.emplace(
                     name, std::make_unique<ForwardUnit<rmcs_msgs::Switch, std_msgs::msg::UInt8>>(
                               this, name));
+            } else if (type == typeid(rmcs_msgs::VT13Switch)) {
+                forward_units_.emplace(
+                    name,
+                    std::make_unique<ForwardUnit<rmcs_msgs::VT13Switch, std_msgs::msg::UInt8>>(
+                        this, name));
             } else if (type == typeid(rmcs_msgs::Mouse)) {
                 forward_units_.emplace(
                     name, std::make_unique<ForwardUnit<rmcs_msgs::Mouse, std_msgs::msg::UInt8>>(
@@ -56,6 +63,9 @@ public:
                     name,
                     std::make_unique<ForwardUnit<rmcs_msgs::Keyboard, std_msgs::msg::UInt16>>(
                         this, name));
+            } else if (type == typeid(bool)) {
+                forward_units_.emplace(
+                    name, std::make_unique<ForwardUnit<bool, std_msgs::msg::Bool>>(this, name));
             }
         }
         std::vector<std::string> forward_list;
@@ -143,6 +153,10 @@ private:
             msg.data = static_cast<uint8_t>(value);
         }
 
+        static void fill_msg(std_msgs::msg::UInt8& msg, const rmcs_msgs::VT13Switch& value) {
+            msg.data = static_cast<uint8_t>(value);
+        }
+
         static void fill_msg(std_msgs::msg::UInt8& msg, const rmcs_msgs::Mouse& value) {
             msg.data = std::bit_cast<uint8_t>(value);
         }
@@ -150,6 +164,8 @@ private:
         static void fill_msg(std_msgs::msg::UInt16& msg, const rmcs_msgs::Keyboard& value) {
             msg.data = std::bit_cast<uint16_t>(value);
         }
+
+        static void fill_msg(std_msgs::msg::Bool& msg, const bool& value) { msg.data = value; }
 
         std::string name_;
         InputInterface<StdT> input_;

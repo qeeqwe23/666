@@ -73,17 +73,29 @@ public:
         register_input("/referee/image_transmission/custom", custom_data_);
 
         for (std::size_t i = 0; i < 6; ++i) {
-            const std::string joint_prefix = "/arm/joint_" + std::to_string(i + 1);
-            register_input(joint_prefix + "/theta", theta[i]);
-            register_input(joint_prefix + "/lower_limit", joint_lower_limit_[i]);
-            register_input(joint_prefix + "/upper_limit", joint_upper_limit_[i]);
-            register_output(joint_prefix + "/target_theta", target_theta[i], NAN);
+            const std::string joint_prefix = "/left_arm/joint_" + std::to_string(i + 1);
+            register_input(joint_prefix + "/theta", left_theta_[i]);
+            register_input(joint_prefix + "/lower_limit", left_joint_lower_limit_[i]);
+            register_input(joint_prefix + "/upper_limit", left_joint_upper_limit_[i]);
+            register_output(joint_prefix + "/target_theta", left_target_theta_[i], NAN);
+
+            const std::string right_joint_prefix = "/right_arm/joint_" + std::to_string(i + 1);
+            register_input(right_joint_prefix + "/theta", right_theta_[i]);
+            register_input(right_joint_prefix + "/lower_limit", right_joint_lower_limit_[i]);
+            register_input(right_joint_prefix + "/upper_limit", right_joint_upper_limit_[i]);
+            register_output(right_joint_prefix + "/target_theta", right_target_theta_[i], NAN);
         }
-        register_output("/arm/gripper/target_theta", target_theta[6], NAN);
-        register_input("/arm/gripper/motor/angle", theta[6], NAN);
-        register_output("/arm/gripper/target_theta_error", gripper_target_theta_error, NAN);
-        register_input("/arm/image_pitch/motor/angle", image_pitch_theta_, NAN);
-        register_output("/arm/image_pitch/target_theta", image_pitch_target_theta_, NAN);
+        register_output("/left_arm/gripper/target_theta", left_target_theta_[6], NAN);
+        register_input("/left_arm/gripper/motor/angle", left_theta_[6], NAN);
+        register_output("/left_arm/gripper/target_theta_error", left_gripper_target_theta_error_, NAN);
+        register_input("/left_image_pitch/motor/angle", left_image_pitch_theta_, NAN);
+        register_output("/left_image_pitch/target_theta", left_image_pitch_target_theta_, NAN);
+
+        register_output("/right_arm/gripper/target_theta", right_target_theta_[6], NAN);
+        register_input("/right_arm/gripper/motor/angle", right_theta_[6], NAN);
+        register_output("/right_arm/gripper/target_theta_error", right_gripper_target_theta_error_, NAN);
+        register_input("/right_image_pitch/motor/angle", right_image_pitch_theta_, NAN);
+        register_output("/right_image_pitch/target_theta", right_image_pitch_target_theta_, NAN);
         register_output("/arm/custom_big_yaw", custom_big_yaw_output_, 0.0);
 
         move_group_ =
@@ -129,35 +141,24 @@ public:
                 reset();
                 initial_check_done = true;
             }
-            for (std::size_t i = 0; i < 6; ++i) {
-                if (std::isfinite(*theta[i])) {
-                    *target_theta[i] = *theta[i];
-                }
-            }
-            if (std::isfinite(*theta[6])) {
-                *target_theta[6] = *theta[6];
-            }
-            const bool required_feedback_ready = feedback_theta_ready();
+            latch_targets_from_feedback();
+            const bool required_feedback_ready = left_feedback_theta_ready();
             if (!startup_target_synced_) {
                 if (required_feedback_ready) {
                     latch_targets_to_feedback();
                     startup_target_synced_ = true;
                 } else {
                     // Keep targets finite while waiting for the first valid feedback frame.
-                    for (std::size_t i = 0; i < std::size(theta); ++i) {
-                        if (!std::isfinite(*target_theta[i]) && std::isfinite(*theta[i])) {
-                            *target_theta[i] = *theta[i];
-                        }
-                    }
+                    latch_targets_from_feedback();
                 }
             }
             *is_arm_enable = startup_target_synced_ && required_feedback_ready;
             static bool logged_allow_without_remote{false};
-            if (!logged_allow_without_remote && std::isfinite(*theta[0]) && std::isfinite(*target_theta[0])) {
+            if (!logged_allow_without_remote && std::isfinite(*left_theta_[0]) && std::isfinite(*left_target_theta_[0])) {
                 RCLCPP_INFO(
                     node_->get_logger(),
                     "ArmController allow_without_remote: joint_1 theta=%.4f target=%.4f arm_enable=%d",
-                    *theta[0], *target_theta[0], *is_arm_enable ? 1 : 0);
+                    *left_theta_[0], *left_target_theta_[0], *is_arm_enable ? 1 : 0);
                 logged_allow_without_remote = true;
             }
             gripper_control();
@@ -432,43 +433,43 @@ private:
         }
         const auto filtered_angles = custom_joint_filter_.update(angles);
         for (Eigen::Index i = 0; i < filtered_angles.size(); ++i) {
-            *target_theta[static_cast<std::size_t>(i)] = filtered_angles[i];
+            *left_target_theta_[static_cast<std::size_t>(i)] = filtered_angles[i];
         }
 
         *custom_big_yaw_output_ = raw_to_angle(frame.big_yaw, 65536.0);
     }
     void execute_dt7_orientation() {
         if (fabs(joystick_left_->y()) > 0.01) {
-            *target_theta[5] += 0.003 * joystick_left_->y();
-            *target_theta[5] =
-                std::clamp(*target_theta[5], *joint_lower_limit_[5], *joint_upper_limit_[5]);
+            *left_target_theta_[5] += 0.003 * joystick_left_->y();
+            *left_target_theta_[5] = std::clamp(
+                *left_target_theta_[5], *left_joint_lower_limit_[5], *left_joint_upper_limit_[5]);
         }
         if (fabs(joystick_left_->x()) > 0.01) {
-            *target_theta[4] += 0.003 * joystick_left_->x();
-            *target_theta[4] =
-                std::clamp(*target_theta[4], *joint_lower_limit_[4], *joint_upper_limit_[4]);
+            *left_target_theta_[4] += 0.003 * joystick_left_->x();
+            *left_target_theta_[4] = std::clamp(
+                *left_target_theta_[4], *left_joint_lower_limit_[4], *left_joint_upper_limit_[4]);
         }
         if (fabs(joystick_right_->y()) > 0.01) {
-            *target_theta[3] += 0.003 * joystick_right_->y();
-            *target_theta[3] =
-                std::clamp(*target_theta[3], *joint_lower_limit_[3], *joint_upper_limit_[3]);
+            *left_target_theta_[3] += 0.003 * joystick_right_->y();
+            *left_target_theta_[3] = std::clamp(
+                *left_target_theta_[3], *left_joint_lower_limit_[3], *left_joint_upper_limit_[3]);
         }
     }
     void execute_dt7_position() {
         if (fabs(joystick_left_->x()) > 0.01) {
-            *target_theta[2] += 0.001 * joystick_left_->x();
-            *target_theta[2] =
-                std::clamp(*target_theta[2], *joint_lower_limit_[2], *joint_upper_limit_[2]);
+            *left_target_theta_[2] += 0.001 * joystick_left_->x();
+            *left_target_theta_[2] = std::clamp(
+                *left_target_theta_[2], *left_joint_lower_limit_[2], *left_joint_upper_limit_[2]);
         }
         if (fabs(joystick_right_->x()) > 0.01) {
-            *target_theta[1] += 0.001 * joystick_right_->x();
-            *target_theta[1] =
-                std::clamp(*target_theta[1], *joint_lower_limit_[1], *joint_upper_limit_[1]);
+            *left_target_theta_[1] += 0.001 * joystick_right_->x();
+            *left_target_theta_[1] = std::clamp(
+                *left_target_theta_[1], *left_joint_lower_limit_[1], *left_joint_upper_limit_[1]);
         }
         if (fabs(joystick_left_->y()) > 0.01) {
-            *target_theta[0] += 0.001 * joystick_left_->y();
-            *target_theta[0] =
-                std::clamp(*target_theta[0], *joint_lower_limit_[0], *joint_upper_limit_[0]);
+            *left_target_theta_[0] += 0.001 * joystick_left_->y();
+            *left_target_theta_[0] = std::clamp(
+                *left_target_theta_[0], *left_joint_lower_limit_[0], *left_joint_upper_limit_[0]);
         }
     }
     void gripper_control() {
@@ -478,13 +479,22 @@ private:
         constexpr double open_angle   = -2.1;
 
         switch (get_gripper_mode()) {
-        case rmcs_msgs::GripperMode::Open: *target_theta[6] = open_angle; break;
-        case rmcs_msgs::GripperMode::Close: *target_theta[6] = closed_angle; break;
+        case rmcs_msgs::GripperMode::Open:
+            *left_target_theta_[6]  = open_angle;
+            *right_target_theta_[6] = open_angle;
+            break;
+        case rmcs_msgs::GripperMode::Close:
+            *left_target_theta_[6]  = closed_angle;
+            *right_target_theta_[6] = closed_angle;
+            break;
         case rmcs_msgs::GripperMode::Custom:
         case rmcs_msgs::GripperMode::None: break;
         }
 
-        *gripper_target_theta_error = unwrap(*target_theta[6]) - unwrap(*theta[6]);
+        *left_gripper_target_theta_error_ =
+            unwrap(*left_target_theta_[6]) - unwrap(*left_theta_[6]);
+        *right_gripper_target_theta_error_ =
+            unwrap(*right_target_theta_[6]) - unwrap(*right_theta_[6]);
     }
 
     void image_pitch_control() {
@@ -493,20 +503,24 @@ private:
         double qmax = 3;
         node_->get_parameter("image_pitch_qmin", qmin);
         node_->get_parameter("image_pitch_qmax", qmax);
-        double target_theta        = *theta[1] + image_pitch_theta1_offset_;
-        target_theta               = std::clamp(target_theta, qmin, qmax);
-        *image_pitch_target_theta_ = target_theta;
+        double left_target_theta = *left_theta_[1] + image_pitch_theta1_offset_;
+        left_target_theta        = std::clamp(left_target_theta, qmin, qmax);
+        *left_image_pitch_target_theta_ = left_target_theta;
+
+        double right_target_theta = *right_theta_[1];
+        if (std::isfinite(right_target_theta)) {
+            right_target_theta = std::clamp(right_target_theta, qmin, qmax);
+        }
+        *right_image_pitch_target_theta_ = right_target_theta;
     }
     void reset() {
 
         *is_arm_enable = false;
-        for (std::size_t i = 0; i < std::size(theta); ++i) {
-            if (std::isfinite(*theta[i])) {
-                *target_theta[i] = *theta[i];
-            }
-        }
-        *gripper_target_theta_error = NAN;
-        *image_pitch_target_theta_  = NAN;
+        latch_targets_to_feedback();
+        *left_gripper_target_theta_error_ = NAN;
+        *right_gripper_target_theta_error_ = NAN;
+        *left_image_pitch_target_theta_  = NAN;
+        *right_image_pitch_target_theta_ = NAN;
         image_pitch_theta1_offset_  = 0.0;
         last_mouse_                 = *mouse_;
         custom_joint_filter_.reset();
@@ -515,7 +529,7 @@ private:
         startup_target_synced_ = false;
     }
 
-    bool feedback_theta_ready() const {
+    bool left_feedback_theta_ready() const {
         std::vector<int64_t> required_joint_indices;
         node_->get_parameter("required_feedback_joint_indices", required_joint_indices);
 
@@ -528,7 +542,7 @@ private:
                 continue;
             }
             const std::size_t idx = static_cast<std::size_t>(joint_index_raw - 1);
-            if (!std::isfinite(*theta[idx])) {
+            if (!std::isfinite(*left_theta_[idx])) {
                 return false;
             }
         }
@@ -536,8 +550,20 @@ private:
     }
 
     void latch_targets_to_feedback() {
-        for (std::size_t i = 0; i < std::size(theta); ++i) {
-            *target_theta[i] = *theta[i];
+        for (std::size_t i = 0; i < std::size(left_theta_); ++i) {
+            *left_target_theta_[i] = *left_theta_[i];
+            *right_target_theta_[i] = *right_theta_[i];
+        }
+    }
+
+    void latch_targets_from_feedback() {
+        for (std::size_t i = 0; i < std::size(left_theta_); ++i) {
+            if (std::isfinite(*left_theta_[i])) {
+                *left_target_theta_[i] = *left_theta_[i];
+            }
+            if (std::isfinite(*right_theta_[i])) {
+                *right_target_theta_[i] = *right_theta_[i];
+            }
         }
     }
 
@@ -551,19 +577,26 @@ private:
     InputInterface<rmcs_msgs::Keyboard> keyboard_;
 
     OutputInterface<bool> is_arm_enable;
-    InputInterface<double> theta[7];
-    std::array<InputInterface<double>, 6> joint_lower_limit_;
-    std::array<InputInterface<double>, 6> joint_upper_limit_;
-    OutputInterface<double> target_theta[7];
+    std::array<InputInterface<double>, 7> left_theta_;
+    std::array<InputInterface<double>, 7> right_theta_;
+    std::array<InputInterface<double>, 6> left_joint_lower_limit_;
+    std::array<InputInterface<double>, 6> left_joint_upper_limit_;
+    std::array<InputInterface<double>, 6> right_joint_lower_limit_;
+    std::array<InputInterface<double>, 6> right_joint_upper_limit_;
+    std::array<OutputInterface<double>, 7> left_target_theta_;
+    std::array<OutputInterface<double>, 7> right_target_theta_;
     OutputInterface<rmcs_msgs::ArmMode> arm_mode_;
 
     rmcs_msgs::GripperMode gripper_mode_{rmcs_msgs::GripperMode::None};
-    OutputInterface<double> gripper_target_theta_error;
+    OutputInterface<double> left_gripper_target_theta_error_;
+    OutputInterface<double> right_gripper_target_theta_error_;
 
-    InputInterface<double> image_pitch_theta_;
+    InputInterface<double> left_image_pitch_theta_;
+    InputInterface<double> right_image_pitch_theta_;
     double image_pitch_theta1_offset_{0.0};
     rmcs_msgs::Mouse last_mouse_{rmcs_msgs::Mouse::zero()};
-    OutputInterface<double> image_pitch_target_theta_;
+    OutputInterface<double> left_image_pitch_target_theta_;
+    OutputInterface<double> right_image_pitch_target_theta_;
 
     InputInterface<std::array<uint8_t, 30>> custom_data_;
     OutputInterface<double> custom_big_yaw_output_;
